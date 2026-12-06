@@ -951,7 +951,7 @@ Where $i'$ is the new instruction pointer position after handling the conditiona
 
 **IsMinimalIfCondition**: $\mathbb{B}^* \rightarrow \{\text{true}, \text{false}\}$
 
-Returns true iff the byte string is a minimal encoding of a boolean (SegWit MINIMALIF rule): empty, or exactly 1 byte encoding a valid boolean or small number.
+Returns true iff the byte string is empty or exactly the byte `0x01`. A tapscript requires that of `OP_IF` and `OP_NOTIF` whether or not `MINIMALIF` is set. Witness v0 requires it when the flag is set.
 
 **Properties**:
 - Empty is minimal: $|bytes| = 0 \implies result = \text{true}$ (covered by **F_MinimalIfEmptyTrue**)
@@ -3741,7 +3741,7 @@ On regtest ($\text{network} = 2$), TaprootActivationHeight returns 0 (immediate 
 
 **ValidateTaprootWitnessStructure**: $\mathcal{W} \times \{\text{true}, \text{false}\} \rightarrow \{\text{true}, \text{false}\}$
 
-Checks that a Taproot spend's witness stack is well-formed: key-path spends require exactly one 64-byte Schnorr signature; script-path spends require at least a script and a control block.
+Checks that a Taproot spend's witness stack is well-formed: a key-path spend is one element of 64 or 65 bytes, and a 65-byte element must not end in `0x00`; a script-path spend requires at least a script and a control block.
 
 **Properties**:
 - Boolean result: $result \in \{\text{true}, \text{false}\}$
@@ -3815,6 +3815,8 @@ For internal public key $pk$, output key $out$, and merkle root $root$:
 
 $$\text{ValidateTaprootKeyAggregation}(pk, out, root) = (out = pk + \text{ComputeTaprootTweak}(pk, root) \times G)$$
 
+The low bit of the control block's first byte is the output key's Y parity, and it is checked with this tweak. The rest of that byte is the leaf version.
+
 #### 11.2.3 Taproot Script Path
 
 **ValidateTaprootScriptPath**: $\mathbb{S} \times [\mathbb{H}]^* \times [0,1]^{256} \rightarrow \{\text{true}, \text{false}\}$
@@ -3830,7 +3832,7 @@ $$\text{ValidateTaprootScriptPath}(s, proof, root) = \begin{cases}
 \text{false} & \text{otherwise}
 \end{cases}$$
 
-where $v$ is the leaf version. Tapscript uses $v = \texttt{0xc0}$.
+where $v$ is the leaf version. Tapscript uses $v = \texttt{0xc0}$. A leaf version other than $\texttt{0xc0}$ passes once its place in the tree is shown, and its script is not run.
 
 **ComputeScriptMerkleRoot**: $\mathbb{S} \times [\mathbb{H}]^* \times \mathbb{N}_{8} \rightarrow \mathbb{H}$
 
@@ -3885,13 +3887,13 @@ $$\text{StripTaprootAnnex}(w) = \begin{cases}
 
 **ValidateTaprootWitnessStructure**: $\mathcal{W} \times \{\text{true}, \text{false}\} \rightarrow \{\text{true}, \text{false}\}$
 
-**Note**: Key path: $|w| = 1$ after annex strip; $|w[0]| \in \{64, 65\}$ (BIP340 Schnorr). If $|w[0]| = 65$, byte 64 must not be explicit `SIGHASH_DEFAULT` ($0x00$). Script path structure: $|w| \geq 2$ after annex strip; control block at $w[|w|-1]$ with $(|control| - 33) \bmod 32 = 0$.
+**Note**: Key path: $|w| = 1$ after annex strip; $|w[0]| \in \{64, 65\}$ (BIP340 Schnorr). If $|w[0]| = 65$, byte 64 must not be explicit `SIGHASH_DEFAULT` ($0x00$). Script path structure: $|w| \geq 2$ after annex strip; control block at $w[|w|-1]$ with $|control| \geq 33$, $|control| \leq 4129$ (at most 128 hashes), and $(|control| - 33) \bmod 32 = 0$.
 
 For witness $w$ and script path flag $is\_script$ (evaluated on annex-stripped stack):
 
 $$\text{ValidateTaprootWitnessStructure}(w, is\_script) = \begin{cases}
 |w| = 1 \land |w[0]| \in \{64, 65\} \land \neg(|w[0]| = 65 \land w[0][64] = 0) & \text{if } \neg is\_script \text{ (key path)} \\
-|w| \geq 2 \land |w[|w|-1]| \geq 33 \land (|w[|w|-1]| - 33) \bmod 32 = 0 & \text{if } is\_script \text{ (script path)}
+|w| \geq 2 \land 33 \leq |w[|w|-1]| \leq 4129 \land (|w[|w|-1]| - 33) \bmod 32 = 0 & \text{if } is\_script \text{ (script path)}
 \end{cases}$$
 
 #### 11.2.5 Taproot Transaction Validation
@@ -3917,7 +3919,7 @@ $$\text{ValidateTaprootTransaction}(tx, w) = \begin{cases}
 **Properties**:
 - Length: $|sig| \in \{64, 65\} \implies result \neq \bot$
 
-Parses a Taproot witness Schnorr signature element: 64 bytes → implicit `SIGHASH_DEFAULT` ($0x00$); 65 bytes → last byte is explicit sighash type (explicit $0x00$ suffix is invalid).
+Parses a Taproot witness Schnorr signature element: 64 bytes → implicit `SIGHASH_DEFAULT` ($0x00$), which is accepted; 65 bytes → the last byte is the explicit sighash type, and that byte is only $0x01$–$0x03$ or $0x81$–$0x83$. An explicit $0x00$ suffix is invalid.
 
 **ComputeTaprootSignatureHash**: $\mathcal{TX} \times \mathbb{N} \times \mathcal{US} \times \mathbb{N}_{32} \times \mathbb{H}^? \rightarrow \mathbb{H}$
 
@@ -3925,6 +3927,8 @@ Parses a Taproot witness Schnorr signature element: 64 bytes → implicit `SIGHA
 - Hash length: $result = h \implies |h| = 32$ (32-byte hash)
 - Tagged hash: $result$ is a $\text{TaggedHash}$ ([§11.2.2](#1122-taproot-key-operations)): $\text{SHA256}(\text{SHA256}(\text{tag}) \parallel \text{SHA256}(\text{tag}) \parallel \text{data})$
 - Annex: optional annex hash $h_a$ from $\text{StripTaprootAnnex}$; $\text{spend\_type} = (\text{ext\_flag} \ll 1) \lor \text{annex\_present}$ (key path: $0x00$ or $0x01$); append $h_a$ to SigMsg when present
+
+**SigMsg** (BIP 341) is the key-path message. It begins with the epoch byte $0x00$, then the hash type, the transaction version, and the lock time. Then the hashes of the outpoints, amounts, scripts, and sequences, and of the outputs, as the hash type selects them. Then the spend byte. Then the input index, or, under `ANYONECANPAY`, this input's outpoint, amount, script, and sequence. Then the annex hash when present. Then, under `SIGHASH_SINGLE`, the hash of the one output at this input's index. The epoch byte is written once.
 
 For transaction $tx$, input index $i$, UTXO set $us$, sighash type $type$, and optional annex hash $h_a$:
 
@@ -3957,9 +3961,7 @@ where:
 - $\text{codesep\_pos}_{32}$: 4-byte little-endian opcode index of the last executed OP_CODESEPARATOR, or `0xffffffff` if none has executed
 
 **Definition**:
-$$\text{SigMsgBase}(tx, i, us, type) = \text{version} \parallel \text{inputs} \parallel \text{outputs} \parallel \text{locktime} \parallel type \parallel i \parallel \text{value}_i \parallel \text{scriptPubKey}_i$$
-
-$$\text{ComputeTapscriptSignatureHash}(tx, i, us, s, v, \text{codesep}, type) = \text{TaggedHash}(\texttt{"TapSighash"}, 0x00 \parallel \text{SigMsgBase}(tx, i, us, type) \parallel ext)$$
+$$\text{ComputeTapscriptSignatureHash}(tx, i, us, s, v, \text{codesep}, type) = \text{TaggedHash}(\texttt{"TapSighash"}, \text{SigMsg}(tx, i, us, type) \parallel ext)$$
 
 where $ext = \text{TapLeafHash}(v, s) \parallel 0x00 \parallel \text{LE}_{32}(\text{codesep})$, and $\text{codesep} = \mathtt{0xffffffff}$ when no OP_CODESEPARATOR has executed.
 
@@ -3970,7 +3972,7 @@ where $ext = \text{TapLeafHash}(v, s) \parallel 0x00 \parallel \text{LE}_{32}(\t
 
 **Theorem 11.2.3** (Tapscript Sighash Uniqueness): For fixed transaction $tx$, input index $i$, UTXO data $us$, tapscript $s$, leaf version $v$, codesep position $\text{codesep}$, and sighash type $type$, $\text{ComputeTapscriptSignatureHash}(tx, i, us, s, v, \text{codesep}, type)$ is uniquely determined.
 
-*Proof*: SigMsgBase is deterministic from $(tx, i, us, type)$ when a hash is returned. TapLeafHash is deterministic. The extension $ext$ is concatenation of fixed-length fields. TaggedHash is a deterministic cryptographic hash, so each successful call produces one 32-byte hash. SIGHASH_SINGLE with no output at index $i$ is not one of those calls: it returns no hash, for both this function and $\text{ComputeTaprootSignatureHash}$.
+*Proof*: SigMsg is deterministic from $(tx, i, us, type)$ when a hash is returned. The three extension fields are appended after that message. They are not part of the key-path message. TapLeafHash is deterministic. TaggedHash is a deterministic cryptographic hash, so each successful call produces one 32-byte hash. SIGHASH_SINGLE with no output at index $i$ is not one of those calls: it returns no hash, for both this function and $\text{ComputeTaprootSignatureHash}$.
 
 **Formula** (**F_TapscriptSighashSingleMissingOutput**):
 $$result == false$$
@@ -3983,13 +3985,17 @@ When the output type is 3 and $input\_index \geq n\_outputs$, no tapscript signa
 
 **OP_CHECKSIGADD** (opcode 0xba): Tapscript-only opcode for signature aggregation.
 
-**Stack semantics**: Pops $(pk, n, sig)$ where $pk \in \mathbb{B}^{32}$, $n \in \mathbb{N}_{32}$, $sig \in \mathbb{B}^{64}$. An empty signature pushes $n$ and continues. A non-empty signature that fails verification aborts. A successful Schnorr check pushes $n+1$.
+**Stack semantics**: Pops the key, then the number, then the signature. An empty key fails. An empty signature pushes the number and does not fail. A 32-byte key checks a 64-byte signature, or a 65-byte signature whose last byte is the hash type. A key that is neither empty nor 32 bytes accepts a non-empty signature, and does not check it, when `SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_PUBKEYTYPE` is clear. The block mask does not set that flag. The number may be negative. It is a script number of at most 4 bytes.
 
 $$\text{OP\_CHECKSIGADD}(pk, n, sig) = \begin{cases}
-n+1 & \text{if } sig \neq \epsilon \land \text{VerifySchnorr}(pk, sig, \text{ComputeTapscriptSignatureHash}(\ldots)) = \text{true} \\
+\text{fail} & \text{if } pk = \epsilon \\
 n & \text{if } sig = \epsilon \\
+n+1 & \text{if } |pk| = 32 \land \text{VerifySchnorr}(pk, sig, \text{ComputeTapscriptSignatureHash}(\ldots)) = \text{true} \\
+n+1 & \text{if } |pk| \notin \{0, 32\} \land sig \neq \epsilon \land \neg \text{DISCOURAGE\_UPGRADABLE\_PUBKEYTYPE} \\
 \text{fail} & \text{otherwise}
 \end{cases}$$
+
+`OP_CHECKSIG` and `OP_CHECKSIGVERIFY` in a tapscript use the same key and signature rules and have no numeric argument. An empty signature is false. `OP_CHECKSIGVERIFY` fails when that check is false.
 
 **SigOp cost**: $\text{SigOpCount}(\texttt{0xba}) = 1$ (same as OP_CHECKSIG, OP_CHECKSIGVERIFY).
 
@@ -3999,7 +4005,7 @@ does 15 verifications (one CHECKSIG plus fourteen CHECKSIGADD, or fifteen
 CHECKSIGADD). OP_CHECKMULTISIG is a one-pass greedy walk: each key is consumed
 at most once, so worst-case checks are $O(m)$ in the key count, not a
 cartesian $n \times m$ (15-of-15 is at most 15 ECDSA checks, not 225).
-Tapscript disables CHECKMULTISIG; CHECKSIGADD is the $O(n)$ replacement.
+`OP_CHECKMULTISIG` fails when it runs in a tapscript; CHECKSIGADD is the $O(n)$ replacement.
 
 **CountTapscriptSigOps**: $\mathbb{S} \rightarrow \mathbb{N}$. This is the per-tapscript signature-opcode count during execution. It is **not** added to the legacy block $\text{GetTransactionSigOpCost}$ witness term ($\text{CountWitnessSigOps}$ is witness-v0-only for that cost; see [§5.2.2](#522-signature-operation-counting)).
 
@@ -4020,7 +4026,7 @@ The tapscript success-opcode scan uses the same push rule. A direct push or `OP_
 
 **Properties**:
 - Bounds: $result \leq |s|$ (each opcode byte counts at most once)
-- No CHECKMULTISIG: Tapscript disables OP_CHECKMULTISIG, OP_CHECKMULTISIGVERIFY; only CHECKSIG-family opcodes count
+- No CHECKMULTISIG: `OP_CHECKMULTISIG` and `OP_CHECKMULTISIGVERIFY` fail when they run in a tapscript. A branch not taken does not fail. Only CHECKSIG-family opcodes count.
 
 **Activation**: Block 709,632 (mainnet)
 
