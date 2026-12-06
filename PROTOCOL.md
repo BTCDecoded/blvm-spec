@@ -43,7 +43,7 @@ This paper presents a mathematical specification of the Bitcoin consensus protoc
      - 5.3.2 [Transaction Application Equivalence](#532-transaction-application-equivalence)
      - 5.3.3 [ConnectBlock Pipeline](#533-connectblock-pipeline)
    - 5.4 [BIP Validation Rules](#54-bip-validation-rules)
-     - 5.4.1 [BIP30: Duplicate Coinbase Prevention](#541-bip30-duplicate-coinbase-prevention)
+     - 5.4.1 [BIP30: Duplicate transaction ids](#541-bip30-duplicate-transaction-ids)
      - 5.4.2 [BIP34: Block Height in Coinbase](#542-bip34-block-height-in-coinbase)
      - 5.4.3 [BIP66: Strict DER Signatures](#543-bip66-strict-der-signature-validation)
      - 5.4.4 [BIP90: Block Version Enforcement](#544-bip90-block-version-enforcement)
@@ -1262,20 +1262,20 @@ Implementation contract for **ConnectBlock** (`connect_block_inner` in `blvm-con
 
 This section states the checks named for these proposals. Mainnet consensus uses BIP30, BIP34, BIP66, BIP65, BIP90, and BIP147 as each subsection states. BIP54 is the same kind of check and stays inactive until its activation height is set. BIP119 and BIP348 are specified here and are not consensus-active. Sequence locks (BIP68) are [§5.5](#55-sequence-locks-bip68). Subsection order is not activation order.
 
-#### 5.4.1 BIP30: Duplicate Coinbase Prevention
+#### 5.4.1 BIP30: Duplicate transaction ids
 
 **BIP30Check**: $\mathcal{B} \times \mathcal{US} \times \mathbb{N} \times \text{Network} \rightarrow \{\text{valid}, \text{invalid}\}$
 
 **Properties**:
 - Boolean result: $result \in \{\text{true}, \text{false}\}$
 
-**Note**: A block is invalid when its coinbase transaction id already has an unspent output. Two mainnet blocks are exempt, and only when the block hash is the one listed below. There is no height at which the check turns off.
+**Note**: A block is invalid when any of its transaction ids already has an unspent output. Two mainnet blocks are exempt, and only when the block hash is the one listed below. There is no height at which the check turns off.
 
 For block $b$ with UTXO set $us$, height $h$, and block hash $id$:
 
 $$\text{BIP30Check}(b, us, h, id) = \begin{cases}
 \text{valid} & \text{if } (h, id) \in \text{BIP30Repeat} \\
-\text{invalid} & \text{if } \exists tx \in txs : \text{IsCoinbase}(tx) \land \text{txid}(tx) \in \text{CoinbaseTxids}(us) \\
+\text{invalid} & \text{if } \exists tx \in txs : \text{txid}(tx) \text{ still has an unspent output in } us \\
 \text{valid} & \text{otherwise}
 \end{cases}$$
 
@@ -1288,9 +1288,9 @@ $\text{BIP30Repeat}$ contains exactly two mainnet blocks:
 
 Testnet, regtest, and signet have an empty exception set. A different block at either height is not exempt.
 
-**Theorem 5.4.1** (BIP30 Uniqueness): Except for those two blocks, a coinbase whose transaction id still has an unspent output is not a valid block.
+**Theorem 5.4.1** (BIP30 Uniqueness): Except for those two blocks, a transaction whose id still has an unspent output is not a valid block.
 
-*Proof*: If $\text{txid}(tx) \in \text{CoinbaseTxids}(us)$ and $(h, id) \notin \text{BIP30Repeat}$, then $\text{BIP30Check} = \text{invalid}$.
+*Proof*: If $\text{txid}(tx)$ still has an unspent output in $us$ and $(h, id) \notin \text{BIP30Repeat}$, then $\text{BIP30Check} = \text{invalid}$.
 
 After the height-in-coinbase rule, a chain whose block at that activation has the known hash cannot create a new duplicate until a pre-activation coinbase carries an indicated height of 1,983,702 or greater. The check is mandatory again from that height. Skipping the lookup is allowed only inside that window, and only on that chain.
 
@@ -3471,7 +3471,7 @@ $$result == false$$
 
 When the witness program length is neither 20 nor 32 bytes, ValidateWitnessProgramLength returns false (invalid length).
 
-A witness program version byte is `OP_0` ($0$) or `OP_1` through `OP_16` ($81$ through $96$). `OP_1NEGATE` ($79$) and `OP_RESERVED` ($80$) are ordinary opcodes. Before Taproot activation, a native version-1 32-byte program is still a witness program: the script must be empty and the witness is ignored. After activation, Taproot rules apply to that program.
+A witness program version byte is `OP_0` ($0$) or `OP_1` through `OP_16` ($81$ through $96$). `OP_1NEGATE` ($79$) and `OP_RESERVED` ($80$) are ordinary opcodes. A native version-1 32-byte program is spent under the block script mask, including before height 709,632. That height is not the spending gate.
 
 **Formula** (**F_WitnessVersionRejected**):
 $$result == false$$
@@ -3778,7 +3778,7 @@ $$\text{IsTaprootOutput}(o) = \text{ValidateTaprootScript}(o.\text{scriptPubkey}
 
 **Theorem 11.2.1** (Taproot Empty ScriptSig): Taproot transactions require empty scriptSig for all inputs spending P2TR outputs.
 
-*Proof*: Taproot validation happens entirely through witness data (key path or script path). The scriptPubKey `OP_1 <32-byte-hash>` is not executable as a script, so scriptSig must be empty. If scriptSig is non-empty, validation fails before witness processing. Before activation the same output is a witness program whose witness is ignored.
+*Proof*: Taproot validation happens entirely through witness data (key path or script path). The scriptPubKey `OP_1 <32-byte-hash>` is not executable as a script, so scriptSig must be empty. If scriptSig is non-empty, validation fails before witness processing. The same output is spent under the block script mask. Height 709,632 is not that gate.
 
 **Formula** (**F_TaprootOutputScriptLengthInvalid**):
 $$result == false$$
@@ -4022,7 +4022,7 @@ The tapscript success-opcode scan uses the same push rule. A direct push or `OP_
 - Bounds: $result \leq |s|$ (each opcode byte counts at most once)
 - No CHECKMULTISIG: `OP_CHECKMULTISIG` and `OP_CHECKMULTISIGVERIFY` fail when they run in a tapscript. A branch not taken does not fail. Only CHECKSIG-family opcodes count.
 
-**Activation**: Block 709,632 (mainnet)
+**Activation**: These tapscript rules follow the block script mask. Block 709,632 is the activation constant, not the spending gate.
 
 ### 11.4 UTXO Commitments
 
