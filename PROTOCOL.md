@@ -270,7 +270,7 @@ $D_{interval} = 2016$ (blocks per difficulty adjustment period on mainnet, testn
 $T_{block} = 600$ (target block time in seconds, 10 minutes)  
 $T_{future} = 7200$ (maximum allowed block time in future, 2 hours, see [Block Validation](#53-block-validation))
 
-Testnet, testnet4, and regtest accept the proof-of-work limit as the required bits when the header timestamp is more than $2 \times T_{block}$ after the parent.
+Off a retarget, testnet, testnet4, and regtest accept the proof-of-work limit as the required bits when the header timestamp is more than $2 \times T_{block}$ after the parent, and otherwise walk back to the nearest block that does not state the limit or stands at a retarget. At a retarget the allowance does not apply.
 
 ## 5. State Transition Functions
 
@@ -1085,7 +1085,7 @@ For block $b = (h, txs)$ with UTXO set $us$ at height $height$:
 | H04 — Timestamp within window | $h.\text{timestamp} \leq ctx.\text{network\_time} + \text{MAX\_FUTURE\_BLOCK\_TIME}$ | `validate_block_header` |
 | H05 — Timestamp after MTP | $h.\text{timestamp} > \text{MedianTimePast}(\text{recent headers})$ | `validate_block_header` |
 | H06 — Non-zero bits | $h.\text{bits} \neq 0$ | `validate_block_header` |
-| H07 — Proof of work | $h.\text{bits} = \text{NextRequiredBits}$, and $\text{SHA256}(\text{SHA256}(\text{serialize}(h))) \leq \text{ExpandTarget}(h.\text{bits})$. The compact target is not negative or zero | `next_required_bits`, `check_proof_of_work` (§7.1, §7.2) |
+| H07 — Proof of work | $h.\text{bits} = \text{NextRequiredBits}$, and $\text{SHA256}(\text{SHA256}(\text{serialize}(h))) \leq \text{ExpandTarget}(h.\text{bits})$. The compact target is not negative, zero, or an overflow. The chain limit is that bits comparison. `check_proof_of_work` does not repeat it | `next_required_bits`, `check_proof_of_work` (§7.1, §7.2) |
 | H08 — Parent hash | $h.\text{prev\_block\_hash} = \text{BlockHeaderHash}(\text{parent})$ | `ValidatePrevBlockHash` (§5.3.1); node calls before connect |
 
 **BlockHeaderHash**: $\mathcal{H} \rightarrow \mathbb{H}$
@@ -1259,7 +1259,7 @@ Implementation contract for **ConnectBlock** (`connect_block_inner` in `blvm-con
 1. CheckFinalTx for every transaction (a non-final transaction is invalid before later checks)
 2. Header checks inside connect: H03–H06 (`validate_block_header`; H04 and H05 only with a time context), H01 and H02 (`check_bip90`), and H07 (`check_proof_of_work`, plus `next_required_bits` when ancestors are supplied). H08 runs before connect
 3. BIP checks (BIP30, BIP34, BIP54, …) gated by activation
-4. Transaction loop: CheckTransaction, CheckTxInputs, VerifyScript, sigop limit, and the consensus weight cap (weight above 4000000). Under production, VerifyScript is skipped below the assume-valid height when an assume-valid hash is set and chainwork meets the minimum. Signature-operation cost is still counted.
+4. Transaction loop: CheckTransaction, CheckTxInputs, VerifyScript, sigop limit, and the consensus weight cap (weight above 4000000). VerifyScript is skipped for an ancestor of the assumed-valid block, under the best header, with two weeks of work above it. Signature-operation cost is still counted.
 5. CheckCoinbaseSubsidy (coinbase output ≤ subsidy + fees) and the witness commitment when a witness is present
 6. ApplyTransaction to UTXO set; optional VerifyUtxoSupply invariant (debug)
 
@@ -1463,7 +1463,7 @@ Where:
 
 **Mathematical Property**: BIP90 enforces minimum block versions:
 
-$$\forall h = (version, \ldots) \in \mathcal{H}, height \in \mathbb{N} : \text{BIP90Check}(h, height) = \text{valid} \implies version \geq \text{MinVersion}(height)$$
+When BIP34, BIP66, or BIP65 is active, a valid header's version is at least the number in $\text{MinVersion}(height)$. Below BIP34 that function does not require a version.
 
 Where $\text{MinVersion}(height)$ is the minimum required block version at height $height$:
 
@@ -1471,8 +1471,10 @@ $$\text{MinVersion}(height) = \begin{cases}
 4 & \text{if } height \geq H_{65} \\
 3 & \text{if } height \geq H_{66} \\
 2 & \text{if } height \geq H_{34} \\
-1 & \text{otherwise}
+\text{none} & \text{otherwise}
 \end{cases}$$
+
+Below BIP34 there is no version floor. Version 0 is valid.
 
 **Theorem 5.4.4** (BIP90 Version Enforcement): BIP90 ensures blocks use appropriate versions based on activation heights.
 
@@ -2666,16 +2668,16 @@ This is the lockable integer claim. It does not lock a real-valued fixed point.
 
 **Formula** (**F_NextWorkClamped**):
 
-$$result > 0 \land result \leq 486604799$$
+$$result \leq 486604799$$
 
 $\text{GetNextWorkRequired}$ clamps compact bits to
-$\text{MAX\_TARGET} = \text{0x1d00ffff} = 486604799$ and rejects $0$.
+$\text{MAX\_TARGET} = \text{0x1d00ffff} = 486604799$. It does not reject $0$.
 
 > Lock. `_verify_f_next_work_clamped`.
 
 **CompressTarget**: $\mathbb{U}_{256} \rightarrow \mathbb{N}$
 
-Inverse of **ExpandTarget**: encodes a full 256-bit PoW target as a compact `bits` word. For valid targets, $\text{ExpandTarget}(\text{CompressTarget}(T)) \leq T$ with significant bits preserved (round-trip property).
+Encodes a full 256-bit PoW target as a compact `bits` word. Write-then-read keeps the three bytes. Read-then-write need not. For valid targets, $\text{ExpandTarget}(\text{CompressTarget}(T)) \leq T$ with significant bits preserved (round-trip property).
 
 **GetNextWorkRequired**: $\mathcal{H} \times \mathcal{H}^* \times \text{Network} \rightarrow \mathbb{N}$
 
@@ -2729,9 +2731,7 @@ The 600-second check applies on a difficulty-period boundary. Off that boundary 
 > Lock. `_verify_f_bip94_timewarp_off_boundary`.
 
 **Formula** (**F_OffBoundaryParentBits**):
-$$result == parent_bits$$
-
-Off a difficulty boundary the required compact bits are the parent header's bits.
+Off a difficulty boundary, testnet, testnet4, and regtest use the proof-of-work limit when the header timestamp is more than two target spacings after the parent, and otherwise walk back over minimum-difficulty headers to the last non-limit bits in the period. At a retarget the allowance does not apply. A network that does not allow the limit keeps the parent bits.
 
 > Lock. `_verify_f_off_boundary_parent_bits`.
 
@@ -2787,9 +2787,9 @@ flowchart TD
 **Theorem 7.1.2** (Difficulty Adjustment Bounds Enforcement): Difficulty adjustment respects maximum and minimum bounds:
 
 $$\forall h \in \mathcal{H}, prev \in \mathcal{H}^*, n \in \text{Network}:$$
-$$\text{GetNextWorkRequired}(h, prev, n) \leq \text{MAX\_TARGET} \land \text{GetNextWorkRequired}(h, prev, n) > 0$$
+$$\text{GetNextWorkRequired}(h, prev, n) \leq \text{MAX\_TARGET}$$
 
-*Proof*: The algorithm clamps compact bits to $\text{MAX\_TARGET}$ and rejects $0$. This is proven by blvm-spec-lock formal verification of **F_NextWorkClamped**.
+*Proof*: The algorithm clamps compact bits to $\text{MAX\_TARGET}$. It does not reject $0$. This is proven by blvm-spec-lock formal verification of **F_NextWorkClamped**.
 
 **Theorem 7.1.3** (Halving-Difficulty Grand Cycle). The halving interval $H$ and
 the difficulty adjustment interval $D$ are commensurable with ratio $H/D = 625/6$.
@@ -2864,12 +2864,12 @@ $T_{\text{block}} = 600$.
 
 $$\text{CheckProofOfWork}(h) = \text{SHA256}(\text{SHA256}(h)) \leq \text{ExpandTarget}(h.bits)$$
 
-Where [SHA256](https://en.wikipedia.org/wiki/SHA-2) is the [Secure Hash Algorithm](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf) and $\text{ExpandTarget}$ converts the compact difficulty representation to a full 256-bit target. A compact word with the sign bit `0x00800000` set, or a target that expands to zero, is not proof of work.
+Where [SHA256](https://en.wikipedia.org/wiki/SHA-2) is the [Secure Hash Algorithm](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf) and $\text{ExpandTarget}$ converts the compact difficulty representation to a full 256-bit target. A compact word with the sign bit `0x00800000` set, a target that expands to zero, or an overflow is not proof of work. The chain limit is the comparison with the bits required. This check does not repeat that limit.
 
 **Properties**:
 - Boolean result: $result \in \{\text{true}, \text{false}\}$
 
-**Note**: PoW correctness: $result = \text{true} \iff \text{SHA256}(\text{SHA256}(h)) \leq \text{ExpandTarget}(h.bits)$, the compact sign bit is clear, and the expanded target is not zero.
+**Note**: PoW correctness: $result = \text{true} \iff \text{SHA256}(\text{SHA256}(h)) \leq \text{ExpandTarget}(h.bits)$, the compact sign bit is clear, the expanded target is not zero, and the compact word does not overflow. The chain limit is the comparison with the bits required. This check does not repeat that limit.
 
 **Formula** (**F_ProofNegativeCompactRejected**):
 $$result == false$$
@@ -3644,7 +3644,7 @@ A P2SH redeem that is a witness program, but not a 20-byte or 32-byte version-0 
 
 > Lock. `_verify_f_p2sh_unknown_witness_succeeds`.
 
-**Activation**: Block 481,824 (mainnet) - Same as SegWit activation
+**Activation**: Witness data on the block, the witness commitment, and `NULLDUMMY` use block 481,824 (mainnet). Spending a witness program follows the block script mask.
 
 #### 11.1.9 BIP143 Witness Sighash (ComputeWitnessSignatureHash)
 
