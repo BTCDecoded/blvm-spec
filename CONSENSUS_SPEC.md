@@ -293,7 +293,7 @@ Rules specific to coinbase transaction structure and validation.
 - **Implementation:** `transaction::check_coinbase_maturity` — spec_locked [§5.1](PROTOCOL.md#51-transaction-validation)
 
 ### CB-009
-- **Rule:** SegWit coinbase MUST include a valid witness commitment output when witness data is present.
+- **Rule:** SegWit coinbase MUST include a valid witness commitment output when any input has a witness item, including one empty item.
 - **Specification:** [§11.1.5](PROTOCOL.md#1115-witness-commitment-validation) ValidateWitnessCommitment
 - **Implementation:** `segwit::validate_witness_commitment` — Z3-verified (spec_locked)
 
@@ -853,6 +853,16 @@ Segregated witness rules (Orange Paper [§11.1](PROTOCOL.md#111-segregated-witne
 - **Rule:** A witness version byte MUST be OP_0 or OP_1 through OP_16. OP_1NEGATE and OP_RESERVED are not witness versions.
 - **Specification:** [§11.1.3](PROTOCOL.md#1113-witness-program-extraction) **F_WitnessVersionRejected**, **F_WitnessVersionAccepted**
 - **Implementation:** `witness::is_upgradable_witness_program` — Z3-verified (F_WitnessVersionRejected, F_WitnessVersionAccepted)
+
+### SEG-009
+- **Rule:** A witness commitment script that continues after the 32-byte commitment still matches. The 36-byte push is the push, not a maximum.
+- **Specification:** [§11.1.5](PROTOCOL.md#1115-witness-commitment-validation) OP_RETURN format
+- **Implementation:** `segwit::extract_witness_commitment`
+
+### SEG-010
+- **Rule:** A witness item, including one empty item, on an input that does not spend a witness program MUST fail that spend.
+- **Specification:** [§11.1.2](PROTOCOL.md#1112-witness-structure-validation)
+- **Implementation:** `script::verify_script` (`witness::witness_stack_is_null`)
 
 ---
 
