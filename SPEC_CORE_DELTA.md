@@ -137,6 +137,32 @@ without heuristics.
 
 ---
 
+## D-09 — Undo of a replaced coin
+
+| Field | Detail |
+|---|---|
+| Bitcoin Core | `DisconnectBlock` restores spent inputs and removes the outputs the block created. A coin overwritten by a later output of the same id stays gone. Heights 91,722 and 91,812 are not an unclean disconnect when those created outputs do not match. |
+| BLVM | `undo_log_from_overlay` records the coin the base view had (`script_cache.rs` 399–406). The merge into the scratch set records `previous_utxo: None` for an output the block adds (`script_cache.rs` 359–366). |
+| Files | `block/script_cache.rs` |
+| Status | Recorded. Neither path is changed. |
+
+**Rationale:** `REORG-003` and Theorem 11.3.1 say disconnect restores the set, including a coin a later output replaced. The IBD undo log does that. The connect undo log does not, and Core does not. Reaching the two historical blocks means replacing the chain from below block 91,842.
+
+---
+
+## D-10 — Chain work past 256 bits
+
+| Field | Detail |
+|---|---|
+| Bitcoin Core | `nChainWork` is an `arith_uint256`. Addition drops the carry, so a sum that does not fit wraps. `AddToBlockIndex` adds `GetBlockProof`. |
+| BLVM | `calculate_chain_work` adds each `GetBlockProof` with `U256::saturating_add`, which stays at the maximum (`reorganization.rs` 777, `pow.rs` 549–551). The node stores that same saturating sum in `chainstate::chainwork_for_header` and `Storage::cumulative_chainwork_at`. |
+| Files | `reorganization.rs`, `pow.rs` |
+| Status | Recorded. `pow.rs` is not edited. No chain reaches the maximum. |
+
+**Rationale:** `REORG-002` and `CalculateChainWork` sum `GetBlockProof` in $\mathbb{N}$. That sum and the 256-bit value agree until the total would overflow. Past that point this sum stays at the maximum and Core's wraps, so more work still reads as more work here.
+
+---
+
 ## Maintenance
 
 When adding a new intentional deviation:
