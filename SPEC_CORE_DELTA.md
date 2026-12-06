@@ -146,7 +146,7 @@ without heuristics.
 | Files | `block/script_cache.rs` |
 | Status | Recorded. Neither path is changed. |
 
-**Rationale:** `REORG-003` and Theorem 11.3.1 say disconnect restores the set, including a coin a later output replaced. The IBD undo log does that. The connect undo log does not, and Core does not. Reaching the two historical blocks means replacing the chain from below block 91,842.
+**Rationale:** `REORG-003` and Theorem 11.3.1 say disconnect restores the set, including a coin a later output replaced. The IBD undo log does that. The connect undo log does not. `DisconnectBlock` does not either. Reaching the two historical blocks means replacing the chain from below block 91,842.
 
 ---
 
@@ -159,7 +159,7 @@ without heuristics.
 | Files | `reorganization.rs`, `pow.rs` |
 | Status | Recorded. `pow.rs` is not edited. No chain reaches the maximum. |
 
-**Rationale:** `REORG-002` and `CalculateChainWork` sum `GetBlockProof` in $\mathbb{N}$. That sum and the 256-bit value agree until the total would overflow. Past that point this sum stays at the maximum and Core's wraps, so more work still reads as more work here.
+**Rationale:** `REORG-002` and `CalculateChainWork` sum `GetBlockProof` in $\mathbb{N}$. That sum and the 256-bit value agree until the total would overflow. Past that point this sum stays at the maximum. The `arith_uint256` sum wraps, so more work still reads as more work here.
 
 ---
 
@@ -174,6 +174,19 @@ without heuristics.
 | Status | The overlay is a superset. Spending such an output fails either way. The attribute `spec_locked("5.3.2", "ApplyTransaction")` is not on `apply_transaction`. |
 
 **Rationale:** The paper's set is the set the node reports. The consensus function still inserts every output, including the coinbase witness commitment. That output is not spendable.
+
+---
+
+## D-12 — Assume-valid script skip
+
+| Field | Detail |
+|---|---|
+| Rule | Script verification is skipped for an ancestor of the assumed-valid block, under the best header, with two weeks of work above it. Signature-operation cost is still counted. |
+| BLVM consensus | `assume_valid_skips_signatures` requires that burial flag. |
+| BLVM node | `connect_block_ibd_with_undo` is called with the burial flag false (`parallel_ibd/mod.rs`). No best header is recorded on that path, so the skip does not run. A different hash at the pin height is still refused. |
+| Status | Recorded. The node is not changed. |
+
+**Rationale:** `BLK-005` states the skip. The node keeps the skip closed because it does not have the best-header work that the flag needs.
 
 ---
 
