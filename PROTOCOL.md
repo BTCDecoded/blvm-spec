@@ -1247,7 +1247,7 @@ stateDiagram-v2
     note right of UTXO_Set
         UTXO Set maintains:
         - Unspent transaction outputs
-        - Value conservation
+        - Coin sum at most the issued subsidies (Theorem 8.1)
         - No double spending
     end note
 ```
@@ -1261,7 +1261,7 @@ Implementation contract for **ConnectBlock** (`connect_block_inner` in `blvm-con
 3. BIP checks (BIP30, BIP34, BIP54, …) gated by activation
 4. Transaction loop: CheckTransaction, CheckTxInputs, VerifyScript, sigop limit, and the consensus weight cap (weight above 4000000). Under production, VerifyScript is skipped below the assume-valid height when an assume-valid hash is set and chainwork meets the minimum. Signature-operation cost is still counted.
 5. CheckCoinbaseSubsidy (coinbase output ≤ subsidy + fees) and the witness commitment when a witness is present
-6. ApplyTransaction to UTXO set; optional VerifyUtxoSupply invariant (debug)
+6. ApplyTransaction to UTXO set; optional debug check of Theorem 8.1 (not a rejection)
 
 ### 5.4 BIP Validation Rules
 
@@ -2892,27 +2892,25 @@ A header hash equal to a positive expanded target meets the proof-of-work check.
 **Conservation of Value**: For any valid transaction $tx$:
 $$\sum_{i \in tx.inputs} us(i.prevout).value \geq \sum_{o \in tx.outputs} o.value$$
 
-**Theorem 8.1** (UTXO Set Invariant): The UTXO set maintains the invariant that the sum of all UTXO values equals the total money supply.
+**Theorem 8.1** (Coins and issued supply): At height $h$ the sum of coin values is at most $\text{TotalSupply}(h)$. On the main chain it is less. The genesis coinbase is not a coin. Two later coinbases overwrote earlier ones of the same id. A coinbase may claim less than the subsidy plus fees (`BLK-006`). An output that can never be spent is not a coin.
 
 **VerifyUtxoSupply**: $\mathcal{US} \times \mathbb{N} \rightarrow \{\text{true}, \text{false}\}$
 
-$$\text{VerifyUtxoSupply}(us, h) = \text{true} \iff \sum_{utxo \in us} utxo.\text{value} = \text{TotalSupply}(h)$$
+$$\text{VerifyUtxoSupply}(us, h) = \text{true} \iff \text{TotalSupply}(h) \in [0, \text{MAX\_MONEY}] \land (\forall utxo \in us:\ utxo.\text{value} \in [0, \text{MAX\_MONEY}]) \land \sum_{utxo \in us} utxo.\text{value} \leq \text{TotalSupply}(h)$$
 
-*Proof*: Let $US_h$ be the UTXO set at height $h$. We prove by induction:
+The sum uses a checked addition. Overflow is false. This is a debug check. It does not reject a block.
 
-**Base case**: At height 0 (genesis block), the UTXO set contains only the coinbase output, so the invariant holds.
+*Proof*: The equality with $\text{TotalSupply}(h)$ is not the claim.
 
-**Inductive step**: Assume the invariant holds at height $h-1$. For block $b$ at height $h$:
+**Base case**: At height 0 the genesis coinbase is not a coin, so the sum of coins is not $\text{TotalSupply}(0)$.
 
-1. **Non-coinbase transactions**: Each transaction $tx$ satisfies:
-   $$\sum_{i \in tx.inputs} us(i.prevout).value = \sum_{o \in tx.outputs} o.value + \text{fee}(tx)$$
+**Inductive step**: Assume the sum of coins at height $h-1$ is at most $\text{TotalSupply}(h-1)$.
 
-2. **Coinbase transaction**: Only adds value (block subsidy + fees) without spending any inputs.
+1. **Non-coinbase transactions**: The fee is the difference between the inputs and the outputs. That difference was already in the set. It is not a new issue of supply.
 
-3. **UTXO set update**: 
-   $$\sum_{utxo \in US_h} utxo.value = \sum_{utxo \in US_{h-1}} utxo.value + \text{GetBlockSubsidy}(h) + \sum_{tx \in b.transactions} \text{fee}(tx)$$
+2. **Coinbase transaction**: The coinbase adds at most the subsidy plus those fees (`BLK-006`). The fees were already in the previous sum, so the net addition is at most $\text{GetBlockSubsidy}(h)$.
 
-Therefore, the total UTXO value increases by exactly the block subsidy plus fees, maintaining the invariant.
+The main chain is short of $\text{TotalSupply}(h)$ for the four reasons in the theorem. The fees are not added a second time.
 
 **Supply Limit** (Theorem 6.2.2): For any height $h$:
 $$\text{TotalSupply}(h) \leq \text{MAX\_MONEY} = 21 \times 10^6 \times C$$

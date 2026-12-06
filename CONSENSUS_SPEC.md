@@ -455,9 +455,9 @@ UTXO set transitions and invariants.
 - **Implementation:** `reorganization::disconnect_block` — Z3-verified (spec_locked)
 
 ### UTX-005
-- **Rule:** The sum of all UTXO values MUST equal total money supply at every height.
-- **Specification:** [§8.1](PROTOCOL.md#81-economic-security) **Theorem 8.1** (UTXO Set Invariant)
-- **Implementation:** `economic::verify_utxo_supply` — spec_locked [§8.1](PROTOCOL.md#81-economic-security)
+- **Rule:** The sum of coin values at a height is at most the subsidies issued through that height. On the main chain it is less: the genesis coinbase is not a coin, two later coinbases overwrote earlier ones of the same id, a coinbase may claim less than `BLK-006` allows, and an output that can never be spent is not a coin.
+- **Specification:** [§8.1](PROTOCOL.md#81-economic-security) **Theorem 8.1** (Coins and issued supply)
+- **Implementation:** `economic::verify_utxo_supply` — spec_locked [§8.1](PROTOCOL.md#81-economic-security). Debug check only. Not a block rejection.
 
 ### UTX-006
 - **Rule:** Valid non-coinbase transactions MUST conserve value: input sum ≥ output sum.
