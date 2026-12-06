@@ -435,19 +435,19 @@ Script execution, flags, and signature-operation counting.
 UTXO set transitions and invariants.
 
 ### UTX-001
-- **Rule:** Non-coinbase ApplyTransaction MUST remove all spent prevouts and add all new outputs.
+- **Rule:** Non-coinbase ApplyTransaction MUST remove all spent prevouts. An output joins the set unless its script begins with `OP_RETURN` or is longer than 10,000 bytes.
 - **Specification:** [§5.3.2](PROTOCOL.md#532-transaction-application-equivalence) ApplyTransaction
-- **Implementation:** `block::apply::apply_transaction` — Z3-verified (spec_locked)
+- **Implementation:** the chain set the node reports. `block::apply::apply_transaction` inserts every output; [D-11](SPEC_CORE_DELTA.md#d-11--overlay-inserts-every-output) records that superset.
 
 ### UTX-002
-- **Rule:** Coinbase ApplyTransaction MUST only add outputs (no inputs removed).
+- **Rule:** Coinbase ApplyTransaction adds outputs that join and removes no inputs. An output joins the set unless its script begins with `OP_RETURN` or is longer than 10,000 bytes.
 - **Specification:** [§5.3.2](PROTOCOL.md#532-transaction-application-equivalence) ApplyTransaction
-- **Implementation:** `block::apply::apply_transaction` — Z3-verified (spec_locked)
+- **Implementation:** the chain set the node reports. `block::apply::apply_transaction` inserts every output; [D-11](SPEC_CORE_DELTA.md#d-11--overlay-inserts-every-output) records that superset.
 
 ### UTX-003
 - **Rule:** ApplyTransaction and ApplyTransactionWithId MUST produce identical UTXO results.
 - **Specification:** [§5.3.2](PROTOCOL.md#532-transaction-application-equivalence) **Theorem 5.3.2**
-- **Implementation:** `block::apply::apply_transaction`, `block::apply::apply_transaction_with_id` — Z3-verified (spec_locked)
+- **Implementation:** `block::apply::apply_transaction`, `block::apply::apply_transaction_with_id`
 
 ### UTX-004
 - **Rule:** ApplyUndo after ConnectBlock MUST restore the prior UTXO set (disconnect idempotency).

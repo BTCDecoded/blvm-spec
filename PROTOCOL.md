@@ -1207,14 +1207,14 @@ flowchart TD
 **Note**: Undo entries match inputs: $result = (us', ul) \implies |ul| = |tx.inputs|$. Coinbase has no undo entries: $\text{IsCoinbase}(tx) \implies ul = \emptyset$.
 - UTXO consistency: $result = (us', ul) \implies$ UTXO set $us'$ reflects transaction $tx$ applied to $us$
 - Spent inputs removed: $result = (us', ul) \land \neg \text{IsCoinbase}(tx) \implies \forall i \in tx.inputs : i.prevout \notin us'$ (spent inputs removed)
-- Outputs added: $result = (us', ul) \implies \forall i \in [0, |tx.outputs|) : (tx.id, i) \in us'$ (all outputs added)
-- UTXO set size: $result = (us', ul) \land \neg \text{IsCoinbase}(tx) \implies |us'| = |us| - |tx.inputs| + |tx.outputs|$
-- Coinbase UTXO set size: $result = (us', ul) \land \text{IsCoinbase}(tx) \implies |us'| = |us| + |tx.outputs|$
+- Outputs that join: an output joins the set unless its script begins with `OP_RETURN` or is longer than 10,000 bytes.
+- UTXO set size: $result = (us', ul) \land \neg \text{IsCoinbase}(tx) \implies |us'| = |us| - |tx.inputs| + |\{outputs that join\}|$
+- Coinbase UTXO set size: $result = (us', ul) \land \text{IsCoinbase}(tx) \implies |us'| = |us| + |\{outputs that join\}|$
 - Idempotency with undo: $result = (us', ul) \implies \text{ApplyUndo}(us', ul) = us$ where $ul$ is undo log from ConnectBlock
 
 $$\text{ApplyTransaction}(tx, us, h) = \begin{cases}
-us \cup \{(tx.\text{id}, i) \mapsto tx.\text{outputs}[i] : i \in [0, |tx.\text{outputs}|)\} & \text{if } \text{IsCoinbase}(tx) \\
-(us \setminus \{i.\text{prevout} : i \in tx.\text{inputs}\}) \cup \{(tx.\text{id}, i) \mapsto tx.\text{outputs}[i] : i \in [0, |tx.\text{outputs}|)\} & \text{otherwise}
+us \cup \{(tx.\text{id}, i) \mapsto tx.\text{outputs}[i] : \text{output } i \text{ joins}\} & \text{if } \text{IsCoinbase}(tx) \\
+(us \setminus \{i.\text{prevout} : i \in tx.\text{inputs}\}) \cup \{(tx.\text{id}, i) \mapsto tx.\text{outputs}[i] : \text{output } i \text{ joins}\} & \text{otherwise}
 \end{cases}$$
 
 ```mermaid
@@ -1235,9 +1235,9 @@ stateDiagram-v2
         Check_Type --> Coinbase_Transaction : isCoinbase(tx)
         Check_Type --> Regular_Transaction : !isCoinbase(tx)
         
-        Coinbase_Transaction --> Add_Outputs : us ∪ {new outputs}
+        Coinbase_Transaction --> Add_Outputs : outputs that join
         Regular_Transaction --> Remove_Inputs : us - {spent inputs}
-        Remove_Inputs --> Add_Outputs : us ∪ {new outputs}
+        Remove_Inputs --> Add_Outputs : outputs that join
         Add_Outputs --> [*]
     }
     

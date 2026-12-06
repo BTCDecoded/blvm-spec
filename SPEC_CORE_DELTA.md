@@ -137,6 +137,20 @@ without heuristics.
 
 ---
 
+## D-11 — Overlay inserts every output
+
+| Field | Detail |
+|---|---|
+| Bitcoin Core | `AddCoin` leaves out an output whose script begins with `OP_RETURN` or is longer than `MAX_SCRIPT_SIZE` (10,000 bytes). `gettxoutsetinfo` counts that set. |
+| BLVM consensus | `apply_transaction` and the UTXO overlay insert every output. |
+| BLVM node | The chain set reported by `gettxout` leaves those outputs out. |
+| Files | `blvm-consensus/src/block/apply.rs`, `blvm-consensus/src/utxo_overlay.rs` |
+| Status | The overlay is a superset. Spending such an output fails either way. The attribute `spec_locked("5.3.2", "ApplyTransaction")` is not on `apply_transaction`. |
+
+**Rationale:** The paper's set is the set the node reports. The consensus function still inserts every output, including the coinbase witness commitment. That output is not spendable.
+
+---
+
 ## Maintenance
 
 When adding a new intentional deviation:
