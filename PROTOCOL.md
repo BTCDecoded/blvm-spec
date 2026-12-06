@@ -397,19 +397,15 @@ $$\text{CalculateSighash}(tx, i, us, st, h) = \text{SHA256}(\text{SHA256}(\text{
 **SighashScriptCode**: $\mathcal{TX} \times \mathbb{N} \times \mathcal{US} \rightarrow \mathbb{S}$
 
 **Properties**:
-- P2SH handling: $result = \text{RedeemScript}(tx, i) \iff \text{IsP2SH}(us(tx.\text{inputs}[i].\text{prevout}).\text{scriptPubkey})$ (P2SH uses redeem script)
-- Non-P2SH handling: $result = us(tx.\text{inputs}[i].\text{prevout}).\text{scriptPubkey} \iff \neg \text{IsP2SH}(us(tx.\text{inputs}[i].\text{prevout}).\text{scriptPubkey})$ (non-P2SH uses scriptPubkey)
+- Executing subscript: the result is the script being run, from after the last executed $\text{OP\_CODESEPARATOR}$. A signature checked inside a scriptSig covers that scriptSig.
 - UTXO existence: $\text{SighashScriptCode}(tx, i, us)$ requires $tx.\text{inputs}[i].\text{prevout} \in us$ (UTXO must exist)
 - Codomain: $result \in \mathbb{S}$
 
 For transaction $tx$, input index $i$, and UTXO set $us$:
 
-$$\text{SighashScriptCode}(tx, i, us) = \begin{cases}
-\text{RedeemScript}(tx, i) & \text{if } \text{IsP2SH}(us(tx.\text{inputs}[i].\text{prevout}).\text{scriptPubkey}) \\
-us(tx.\text{inputs}[i].\text{prevout}).\text{scriptPubkey} & \text{otherwise}
-\end{cases}$$
+$$\text{SighashScriptCode}(tx, i, us) = \text{the script being run, from after the last executed OP\_CODESEPARATOR}$$
 
-Where $\text{RedeemScript}(tx, i)$ is the redeem script extracted from the stack after executing scriptSig for input $i$.
+A signature checked inside a scriptSig covers that scriptSig. Unexecuted conditional branches do not move the start.
 
 **FindAndDelete**: $\mathbb{S} \times \mathbb{S} \rightarrow \mathbb{S}$
 
@@ -449,8 +445,7 @@ Where $\text{RemoveOpcode}$ deletes bytes at OP_CODESEPARATOR **opcode positions
 (Extends the three-argument **SighashScriptCode** above with signature version `sv` and executing signature push `sig` for Find-and-delete semantics in `SigVersion::Base`.)
 
 **Properties** (Updated):
-- P2SH handling: $result = \text{RedeemScript}(tx, i) \iff \text{IsP2SH}(us(tx.\text{inputs}[i].\text{prevout}).\text{scriptPubkey})$ (P2SH uses redeem script)
-- Non-P2SH handling: $result = us(tx.\text{inputs}[i].\text{prevout}).\text{scriptPubkey} \iff \neg \text{IsP2SH}(us(tx.\text{inputs}[i].\text{prevout}).\text{scriptPubkey})$ (non-P2SH uses scriptPubkey)
+- Executing subscript: the result is the script being run, from after the last executed $\text{OP\_CODESEPARATOR}$. A signature checked inside a scriptSig covers that scriptSig.
 - FindAndDelete application: $\text{SigVersion} = \text{Base} \land \text{IsSignatureOpcode}(opcode) \implies \text{SighashScriptCode}(tx, i, us, sv, sig) = \text{FindAndDelete}(\text{BaseScriptCode}(tx, i, us), \text{SerializePush}(sig))$
 **Note**: For SegWit signature versions (WitnessV0, Tapscript), FindAndDelete is not applied; script code is used as-is.
 - UTXO existence: $\text{SighashScriptCode}(tx, i, us, sv, sig)$ requires $tx.\text{inputs}[i].\text{prevout} \in us$ (UTXO must exist)
@@ -463,7 +458,7 @@ $$\text{SighashScriptCode}(tx, i, us, sv, sig) = \begin{cases}
 \end{cases}$$
 
 Where:
-- $result$ is the base script code (redeem script for P2SH, scriptPubkey otherwise)
+- $result$ is the script being run, from after the last executed $\text{OP\_CODESEPARATOR}$. A signature checked inside a scriptSig covers that scriptSig.
 - $result$ is the serialized push operation for signature $sig$
 - $result \iff op \in \{0x\text{ac}, 0x\text{ad}, 0x\text{ae}, 0x\text{af}\}$ (OP_CHECKSIG, OP_CHECKSIGVERIFY, OP_CHECKMULTISIG, OP_CHECKMULTISIGVERIFY)
 
@@ -483,9 +478,9 @@ The base type is the low five bits. For a byte, $byte \bmod 32 = byte \mathbin{\
 
 > Binding. Lean definition `sighashBase`. The consensus-set row `sighash_base` reads `SighashType::base_type`, `SighashType::is_all`, and the BIP143 preimage trailer.
 
-**Theorem 5.1.1** (P2SH Redeem Script Sighash): For P2SH transactions, the sighash must use the redeem script instead of the scriptPubKey.
+**Theorem 5.1.1** (Executing script code): The sighash uses the script being run, from after the last executed $\text{OP\_CODESEPARATOR}$. A signature checked inside a scriptSig covers that scriptSig.
 
-*Proof*: By construction, P2SH scriptPubKeys contain only a hash of the redeem script. The actual script logic is in the redeem script, which must be used for sighash calculation to ensure signatures validate correctly. This is proven by the requirement that $\text{SighashScriptCode}$ returns the redeem script for P2SH transactions.
+*Proof*: $\text{BaseScriptCode}$ is that subscript. $\text{SighashScriptCode}$ is the same subscript. Unexecuted conditional branches do not move the start.
 
 **Theorem 5.1.2** (Sighash byte 0x00): Sighash byte $0x00$ has ALL behavior at every height, and the preimage stores $0x00$.
 
@@ -510,11 +505,11 @@ For legacy sighash, the script code is the subscript of the currently executing 
 
 **Theorem 5.1.4** (CHECKMULTISIG Sighash Dispatch): OP_CHECKMULTISIG sighash depends on SigVersion.
 
-$$\forall sv = \text{WitnessV0}: \text{CHECKMULTISIG sighash} = \text{ComputeWitnessSignatureHash}(tx, i, witnessScript, amount, type)$$
+$$\forall sv = \text{WitnessV0}: \text{CHECKMULTISIG sighash} = \text{ComputeWitnessSignatureHash}(tx, i, \text{suffix}, amount, type)$$
 
 $$\forall sv = \text{Base}: \text{CHECKMULTISIG removes all signature pushes from BaseScriptCode before any sighash computation, then applies SerializeScriptCode and CalculateSighash}$$
 
-*Proof*: Witness sighash ([§11.1.9](#1119-bip143-witness-sighash-computewitnesssignaturehash)) does not apply FindAndDelete. Legacy CHECKMULTISIG removes each signature push from scriptCode before computing any input's sighash. WitnessV0 CHECKMULTISIG uses the witness script as scriptCode ([§11.1.9.1](#11191-derivewitnessscriptcode-bip143-scriptcode)).
+*Proof*: Witness sighash ([§11.1.9](#1119-bip143-witness-sighash-computewitnesssignaturehash)) does not apply FindAndDelete. Legacy CHECKMULTISIG removes each signature push from scriptCode before computing any input's sighash. WitnessV0 CHECKMULTISIG uses the suffix after the last executed $\text{OP\_CODESEPARATOR}$ ([§11.1.9.1](#11191-derivewitnessscriptcode-bip143-scriptcode)). The suffix is the whole witness script only when none has executed.
 
 ### 5.2 Script Execution
 
@@ -3653,7 +3648,7 @@ A P2SH redeem that is a witness program, but not a 20-byte or 32-byte version-0 
 Computes the signature hash for a SegWit v0 input (P2WPKH, P2WSH). The preimage below is the hash input. It omits $\text{scriptSig}$ and includes the amount of the spent output.
 
 **Preimage structure** (BIP 143 byte layout):
-$$\text{Preimage} = \text{nVersion}\_{32} \parallel \text{hashPrevouts}\_{256} \parallel \text{hashSequence}\_{256} \parallel \text{outpoint}\_{288} \parallel \text{scriptCode} \parallel \text{amount}\_{64} \parallel \text{nSequence}\_{32} \parallel \text{hashOutputs}\_{256} \parallel \text{nLockTime}\_{32} \parallel \text{sighashType}\_{32}$$
+$$\text{Preimage} = \text{nVersion}\_{32} \parallel \text{hashPrevouts}\_{256} \parallel \text{hashSequence}\_{256} \parallel \text{outpoint}\_{288} \parallel \text{varint}(|\text{scriptCode}|) \parallel \text{scriptCode} \parallel \text{amount}\_{64} \parallel \text{nSequence}\_{32} \parallel \text{hashOutputs}\_{256} \parallel \text{nLockTime}\_{32} \parallel \text{sighashType}\_{32}$$
 
 **Precomputed hashes**:
 - $\text{hashPrevouts} = \text{SHA256d}(\text{concat}(\text{prevout}_i : i \in \text{inputs}))$ (or $0^{256}$ if ANYONECANPAY)
@@ -3686,17 +3681,17 @@ Derives the $\text{scriptCode}$ argument of $\text{ComputeWitnessSignatureHash}$
 
 **P2WPKH** (native or nested in P2SH): witness program is `OP_0 PUSH_20 <20-byte-pubkey-hash>` (22 bytes). The scriptCode is the P2PKH expansion:
 
-$$\text{DeriveWitnessScriptCode}(program, \_) = \texttt{OP\_DUP OP\_HASH160} \parallel h_{20} \parallel \texttt{OP\_EQUALVERIFY OP\_CHECKSIG}$$
+$$\text{DeriveWitnessScriptCode}(program, \_) = \texttt{OP\_DUP OP\_HASH160} \parallel \texttt{0x14} \parallel h_{20} \parallel \texttt{OP\_EQUALVERIFY OP\_CHECKSIG}$$
 
 (25 bytes total; $h_{20}$ is the 20-byte pubkey hash from the program.)
 
 **P2WSH** (native or nested in P2SH): witness program is `OP_0 PUSH_32 <32-byte-hash>` (34 bytes). The derived script is the **witness script** (last element of the input witness stack). While that script executes, the preimage scriptCode is the suffix that starts after the last executed OP_CODESEPARATOR. If none has executed, the suffix is the whole witness script. An OP_CODESEPARATOR in an unexecuted branch does not move the suffix.
 
-$$\text{DeriveWitnessScriptCode}(program, witnessScript) = witnessScript$$
+$$\text{DeriveWitnessScriptCode}(program, witnessScript) = \text{the suffix of } witnessScript \text{ after the last executed OP\_CODESEPARATOR}$$
 
 **Properties**:
 - P2WPKH length: $|result| = 25$ when $|program| = 22$ and $program[0] = 0x00$, $program[1] = 0x14$
-- P2WSH: $result = witnessScript$ when $|program| = 34$ and $program[0] = 0x00$, $program[1] = 0x20$
+- P2WSH: $result$ is the suffix after the last executed $\text{OP\_CODESEPARATOR}$ when $|program| = 34$ and $program[0] = 0x00$, $program[1] = 0x20$. The suffix is the whole witness script only when none has executed.
 - Distinct from program: for P2WPKH, $|result| \neq |program|$ ($25 \neq 22$)
 
 **Theorem 11.1.3** (P2WPKH scriptCode): Using the raw 22-byte witness program as BIP143 scriptCode for P2WPKH is incorrect; implementations must expand to the P2PKH script above.

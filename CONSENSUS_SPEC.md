@@ -227,9 +227,9 @@ Structural and local validation rules for transactions.
 - **Implementation:** `SighashType::base_type`, `SighashType::is_all`, `transaction_hash::build_bip143_preimage` — Z3 consensus-set `sighash_base`. Lean `sighashBase` locks **F_SighashBase**
 
 ### TX-015
-- **Rule:** P2SH sighash MUST use the redeem script, not the scriptPubKey.
+- **Rule:** The sighash MUST use the script being run, from after the last executed OP_CODESEPARATOR. A signature checked inside a scriptSig covers that scriptSig.
 - **Specification:** [§5.1.1](PROTOCOL.md#511-transaction-sighash-calculation) SighashScriptCode, **Theorem 5.1.1**
-- **Implementation:** `transaction_hash::calculate_transaction_sighash` — Z3-verified (spec_locked)
+- **Implementation:** `script::eval_script_with_context_full_inner` — the subscript from the last executed OP_CODESEPARATOR
 
 ### TX-016
 - **Rule:** BIP143 witness sighash MUST bind prevouts, sequences, outpoint, scriptCode, amount, outputs, locktime, and sighash type. hashSequence MUST be zero when ANYONECANPAY is set or the base type is NONE or SINGLE. hashOutputs MUST be zero for NONE, and for SINGLE when the input index has no output.
