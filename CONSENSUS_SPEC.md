@@ -273,13 +273,13 @@ Rules specific to coinbase transaction structure and validation.
 - **Implementation:** `bip_validation::check_bip34` — Z3-verified (F_BIP34PreActivationPass)
 
 ### CB-005
-- **Rule:** A coinbase txid that already has an unspent output is invalid at every height, except the two mainnet blocks in Table 3.
-- **Specification:** [§5.4.1](PROTOCOL.md#541-bip30-duplicate-coinbase-prevention) BIP30Check, **Theorem 5.4.1**
+- **Rule:** A transaction id that already has an unspent output is invalid at every height, except the two mainnet blocks in Table 3. The check does not turn off. After the known height-in-coinbase block the lookup may be skipped until height 1,983,702.
+- **Specification:** [§5.4.1](PROTOCOL.md#541-bip30-duplicate-transaction-ids) BIP30Check, **Theorem 5.4.1**
 - **Implementation:** `bip_validation::check_bip30` — Z3-verified (spec_locked)
 
 ### CB-006
-- **Rule:** A duplicate coinbase that is not one of those two blocks MUST be rejected.
-- **Specification:** [§5.4.1](PROTOCOL.md#541-bip30-duplicate-coinbase-prevention) **F_BIP30DuplicateRejected**
+- **Rule:** A duplicate transaction id that is not one of those two blocks MUST be rejected. The check does not turn off. After the known height-in-coinbase block the lookup may be skipped until height 1,983,702.
+- **Specification:** [§5.4.1](PROTOCOL.md#541-bip30-duplicate-transaction-ids) **F_BIP30DuplicateRejected**
 - **Implementation:** `bip_validation::check_bip30` — Z3-verified (F_BIP30DuplicateRejected)
 
 ### CB-007
@@ -544,7 +544,7 @@ Height-dependent, time-dependent, and sequence-lock rules.
 
 ## 8. Activation Height Tables
 
-Canonical activation and deactivation heights for this register (**not** Orange Paper [§8 Security Properties](PROTOCOL.md#8-security-properties)). Source: `blvm-primitives` constants (`BIP*_ACTIVATION_*`), `blvm-consensus::activation::ForkActivationTable`, Orange Paper [§5.4](PROTOCOL.md#54-bip-validation-rules) and [§5.2.5](PROTOCOL.md#525-script-verification-flags). Heights are **inclusive** (rule active when `height >= activation`). The duplicate-coinbase rule is active at every height.
+Canonical activation and deactivation heights for this register (**not** Orange Paper [§8 Security Properties](PROTOCOL.md#8-security-properties)). Source: `blvm-primitives` constants (`BIP*_ACTIVATION_*`), `blvm-consensus::activation::ForkActivationTable`, Orange Paper [§5.4](PROTOCOL.md#54-bip-validation-rules) and [§5.2.5](PROTOCOL.md#525-script-verification-flags). Heights are **inclusive** (rule active when `height >= activation`). The duplicate-transaction check is active at every height and does not turn off. After the known height-in-coinbase block the lookup may be skipped until height 1,983,702.
 
 ### Table 1 — Soft fork activation heights
 
@@ -558,7 +558,7 @@ Canonical activation and deactivation heights for this register (**not** Orange 
 | Median time past | 113 | 419,328 | 770,112 | 0 | 1 | H05 header floor whenever a time context is present. These heights are the BIP113 locktime cutoff in `enforce_tx_finality`, not a gate on the header check |
 | SegWit v0 | 141 | 481,824 | 834,624 | 0 | 1 | `ValidateSegWitBlock`, witness flags |
 | NULLDUMMY | 147 | 481,824 | 834,624 | 0 | 1 | `get_block_script_verify_flags_core` |
-| Taproot | 341/342 | 709,632 | 2,011,968 | 0 | 1 | Taproot validation, `TaprootActivationHeight` |
+| Taproot | 341/342 | mask | mask | 0 | 1 | block script mask. `taproot_activation_height` is not the spending gate |
 | CTV | 119 | — (disabled) | — (disabled) | 0 | — (disabled) | `BIP119Check` (feature-gated; `u64::MAX` = never) |
 | CSFS | 348 | — (disabled) | — (disabled) | 0 | — (disabled) | `BIP348Check` (feature-gated) |
 | Consensus cleanup | 54 | — (disabled) | — (disabled) | configurable | — (disabled) | `IsBip54ActiveAt`, version bits |
@@ -583,7 +583,7 @@ Versions retired after activation (informative): BIP34 retires 0,1; BIP66 retire
 
 ### Table 3 — BIP30 exempt blocks
 
-The duplicate-coinbase check is active on every network at every height. Only these two mainnet blocks are exempt, and only when the block hash matches:
+The duplicate-transaction check is active on every network at every height. It does not turn off. Only these two mainnet blocks are exempt, and only when the block hash matches:
 
 | Height | Block hash |
 |--------|------------|
@@ -646,12 +646,12 @@ BIP activation rule entries (refer to **[§8 of this register](#8-activation-hei
 - **Implementation:** `block::script_cache::calculate_base_script_flags_for_block` — Z3-verified (spec_locked)
 
 ### SF-007
-- **Rule:** Taproot (BIP341/342) MUST activate at mainnet height 709,632.
+- **Rule:** Taproot (BIP341/342) activation constant MUST be mainnet height 709,632. That constant is not the spending gate.
 - **Specification:** [§11.2](PROTOCOL.md#112-taproot) **F_TaprootActivationMainnet**
 - **Implementation:** `activation::taproot_activation_height` — Z3-verified (F_TaprootActivationMainnet)
 
 ### SF-008
-- **Rule:** Taproot MUST activate at testnet height 2,011,968, regtest height 0, and signet height 1.
+- **Rule:** Taproot activation constants MUST be testnet height 2,011,968, regtest height 0, and signet height 1. Those constants are not the spending gate.
 - **Specification:** [§11.2](PROTOCOL.md#112-taproot) **F_TaprootActivationTestnet**, **F_TaprootActivationRegtest**; signet uses height 1 per `ForkActivationTable`
 - **Implementation:** `activation::taproot_activation_height` — Z3-verified (F_* formulas)
 
