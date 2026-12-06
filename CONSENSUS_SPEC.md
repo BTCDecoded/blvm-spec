@@ -540,6 +540,11 @@ Height-dependent, time-dependent, and sequence-lock rules.
 - **Specification:** [§5.5](PROTOCOL.md#55-sequence-locks-bip68) CalculateSequenceLocks
 - **Implementation:** `block::connect::enforce_relative_locks`
 
+### CTX-015
+- **Rule:** CheckFinalTx($tx$, height, time) is true when the lock time is zero, or is below the block's height or time according to LocktimeType, or every input's sequence is `0xffffffff`. From height 419,328 the time is the median time past. Below that height the time is the block's own time.
+- **Specification:** [§5.3.2](PROTOCOL.md#532-transaction-application-equivalence) CheckFinalTx
+- **Implementation:** `block::connect::enforce_tx_finality`
+
 ---
 
 ## 8. Activation Height Tables

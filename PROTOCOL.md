@@ -1155,8 +1155,10 @@ $$\text{ApplyTransaction}(tx, us, h) = \text{ApplyTransactionWithId}(tx, \text{C
 
 **Property (overlay equivalence)**: For all $tx, us$, `apply_transaction_to_overlay` on the UTXO overlay layer produces the same final UTXO set as **ApplyTransaction**($tx, us$).
 
+**CheckFinalTx**($tx$, height, time) is true when the lock time is zero, or is below the block's height or time according to $\text{LocktimeType}$, or every input's sequence is `0xffffffff`. From height 419,328 the time is the median time past. Below that height the time is the block's own time.
+
 $$\text{ConnectBlock}(b = (h, txs), us, \text{height}) = \begin{cases}
-(\text{invalid}, us) & \text{if } \exists tx \in txs : \neg\text{CheckFinalTx}(tx, \text{height}) \\
+(\text{invalid}, us) & \text{if } \exists tx \in txs : \neg\text{CheckFinalTx}(tx, \text{height}, \text{time}) \\
 (\text{invalid}, us) & \text{if } \neg\text{ValidBlockHeader}(h) \\
 (\text{invalid}, us) & \text{if } \exists tx \in txs : \text{CheckTransaction}(tx) \neq \text{valid} \\
 (\text{invalid}, us) & \text{if } \exists tx \in txs : \text{CheckTxInputs}(tx, us, \text{height}) = (\text{invalid}, \cdot) \\
@@ -1256,7 +1258,7 @@ stateDiagram-v2
 
 Implementation contract for **ConnectBlock** (`connect_block_inner` in `blvm-consensus`):
 
-1. CheckFinalTx for every transaction (a non-final transaction is invalid before later checks)
+1. CheckFinalTx($tx$, height, time) for every transaction (a non-final transaction is invalid before later checks)
 2. Header checks inside connect: H03–H06 (`validate_block_header`; H04 and H05 only with a time context), H01 and H02 (`check_bip90`), and H07 (`check_proof_of_work`, plus `next_required_bits` when ancestors are supplied). H08 runs before connect
 3. BIP checks (BIP30, BIP34, BIP54, …) gated by activation
 4. Transaction loop: CheckTransaction, CheckTxInputs, VerifyScript, sigop limit, and the consensus weight cap (weight above 4000000). Under production, VerifyScript is skipped below the assume-valid height when an assume-valid hash is set and chainwork meets the minimum. Signature-operation cost is still counted.
