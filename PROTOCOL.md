@@ -1260,7 +1260,7 @@ Implementation contract for **ConnectBlock** (`connect_block_inner` in `blvm-con
 2. Header checks inside connect: H03–H06 (`validate_block_header`; H04 and H05 only with a time context), H01 and H02 (`check_bip90`), and H07 (`check_proof_of_work`, plus `next_required_bits` when ancestors are supplied). H08 runs before connect
 3. BIP checks (BIP30, BIP34, BIP54, …) gated by activation
 4. Transaction loop: CheckTransaction, CheckTxInputs, VerifyScript, sigop limit, and the consensus weight cap (weight above 4000000). Under production, VerifyScript is skipped below the assume-valid height when an assume-valid hash is set and chainwork meets the minimum. Signature-operation cost is still counted. Before that loop, `enforce_relative_locks` calls `EvaluateSequenceLocks`.
-5. CheckCoinbaseSubsidy (coinbase output ≤ subsidy + fees) and the witness commitment when a witness is present
+5. CheckCoinbaseSubsidy (coinbase output ≤ subsidy + fees) and the witness commitment when any input has a witness item, including one empty item
 6. ApplyTransaction to UTXO set; optional debug check of Theorem 8.1 (not a rejection)
 
 ### 5.4 BIP Validation Rules
@@ -3281,7 +3281,7 @@ Further P2P lifecycle and dispatch details appear with [§10.3](./ARCHITECTURE.m
 
 **Witness Data**: $\mathcal{W} = \mathbb{S}^*$ (stack of witness elements)
 
-**Witness Merkle (BIP141)**: The commitment uses the **witness transaction id (wtxid)** merkle tree (not a hash of raw witness stacks). Let $\text{wtxid}(tx)$ be this 32-byte hash: the coinbase wtxid is $0^{32}$; for any other transaction, $\text{wtxid}(tx) = \text{txid}(tx)$ when the transaction has no witness data (legacy serialization), and $\text{wtxid}(tx) = \text{SHA256d}(\text{SerializeWithWitness}(tx))$ when it does.
+**Witness Merkle (BIP141)**: The commitment uses the **witness transaction id (wtxid)** merkle tree (not a hash of raw witness stacks). Let $\text{wtxid}(tx)$ be this 32-byte hash: the coinbase wtxid is $0^{32}$; for any other transaction, $\text{wtxid}(tx) = \text{txid}(tx)$ only when no input has a witness item at all, and $\text{wtxid}(tx) = \text{SHA256d}(\text{SerializeWithWitness}(tx))$ when any input has a witness item, including one empty item.
 
 $$\text{WitnessRoot} = \text{ComputeMerkleRoot}(\{\text{wtxid}(tx_i) : i \in [0, |block.transactions|)\})$$
 
@@ -3402,11 +3402,11 @@ Where 520 is the maximum length of a witness element this predicate accepts.
 **IsWitnessEmpty**: $\mathcal{W} \rightarrow \{\text{true}, \text{false}\}$
 
 **Properties**:
-- Empty definition: $result = \text{true} \iff (|w| = 0) \lor (\forall e \in w : |e| = 0)$
+- Empty definition: $result = \text{true} \iff |w| = 0$
 
 For witness $w$:
 
-$$\text{IsWitnessEmpty}(w) = (|w| = 0) \lor (\forall e \in w : |e| = 0)$$
+$$\text{IsWitnessEmpty}(w) = (|w| = 0)$$
 
 **Formula** (**F_WitnessEmptyByLength**):
 $$result == true$$
@@ -3419,6 +3419,8 @@ $$(len == 0) == result$$
 A witness stack is absent exactly when it has no items. One empty item is still present.
 
 > Lock. `_verify_f_witness_stack_null_by_length`.
+
+A witness item, including one empty item, on an input that does not spend a witness program fails that spend.
 
 #### 11.1.3 Witness Program Extraction
 
@@ -3526,7 +3528,7 @@ The program accepts exactly when those gates are open and the payload summary is
 **Definition** (BIP141 wtxid tree): For each transaction index $i$, define the leaf hash $L_i$:
 
 - $L_0 = 0^{32}$ (coinbase wtxid is fixed to zero).
-- For $i > 0$: let $w^{(i)}$ be the witness data for transaction $i$ (per-input stacks). If no witness element is non-empty, $L_i = \text{txid}(b.\text{transactions}[i])$ using **legacy** serialization (no witness). Otherwise $L_i = \text{SHA256d}(\text{SerializeWithWitness}(b.\text{transactions}[i], w^{(i)}))$.
+- For $i > 0$: let $w^{(i)}$ be the witness stacks for transaction $i$. The leaf is the txid, using **legacy** serialization, only when no input has a witness item at all. Otherwise $L_i = \text{SHA256d}(\text{SerializeWithWitness}(b.\text{transactions}[i], w^{(i)}))$. One empty item is still a witness item.
 
 $$\text{ComputeWitnessMerkleRoot}(b, w_1, \ldots, w_n) = \text{ComputeMerkleRoot}(\{L_0, L_1, \ldots, L_{|b.\text{transactions}|-1}\})$$
 
@@ -3548,13 +3550,13 @@ Let $n$ be the coinbase witness reserved value. It is present only when the coin
 
 Let $c = \text{SHA256d}(r \,\parallel\, n)$ (64-byte preimage) when $n$ is present. A valid witness commitment output stores $c$ (not $r$ alone).
 
-**OP_RETURN format** (BIP141): `OP_RETURN` `0x24` `0xaa21a9ed` $\parallel\, c$ (total push 36 bytes after opcode: 4-byte magic + 32-byte $c$).
+**OP_RETURN format** (BIP141): `OP_RETURN` `0x24` `0xaa21a9ed` $\parallel\, c$. The push is 36 bytes (4-byte magic + 32-byte $c$). That length is the push, not a maximum. Bytes after the 32-byte commitment still match.
 
-Consensus invokes $\text{ValidateWitnessCommitment}$ on the block’s coinbase ($b.\text{transactions}[0]$) after coinbase structure rules pass; the helper itself does not re-check $\text{IsCoinbase}$. With no commitment output the helper returns true. Block connection then rejects any non-empty witness stack. With a commitment output, the helper returns true only when $n$ is present and the last matching output stores $c$.
+Consensus invokes $\text{ValidateWitnessCommitment}$ on the block’s coinbase ($b.\text{transactions}[0]$) after coinbase structure rules pass; the helper itself does not re-check $\text{IsCoinbase}$. With no commitment output the helper returns true. Block connection then rejects a witness item, including one empty item. With a commitment output, the helper returns true only when $n$ is present and the last matching output stores $c$.
 
 The digest is `implied_hash(root, nonce)`. Both the witness root and the reserved nonce are inputs. The compression function stays uninterpreted, so two different preimages are not claimed to have different digests.
 
-Block connection accepts a missing commitment output only when no witness data is present. It accepts a commitment output only when the reserved item is 32 bytes and the stored word equals that digest.
+Block connection accepts a missing commitment output only when no input has a witness item. One empty item is still a witness item. It accepts a commitment output only when the reserved item is 32 bytes and the stored word equals that digest.
 
 **Formula** (**F_WitnessCommitmentShape**):
 $$result == ((has_commitment == 0 && any_witness == 0) || (has_commitment != 0 && reserved_len == 32 && stored == implied_hash(root, nonce)))$$
@@ -3596,7 +3598,7 @@ $$\text{ValidateSegWitBlock}(b, w_1, \ldots, w_n, W_{\text{max}}) = \begin{cases
 \text{invalid} & \text{otherwise}
 \end{cases}$$
 
-After SegWit activation, any non-empty witness stack requires a coinbase commitment output, and that output requires one 32-byte reserved value. Witness data before activation is rejected. With no witness data and no commitment output, [§11.1.5](#1115-witness-commitment-validation) returns true.
+After SegWit activation, a witness item on any input, including one empty item, requires a coinbase commitment output, and that output requires one 32-byte reserved value. Witness bytes before activation are rejected. With no witness item and no commitment output, [§11.1.5](#1115-witness-commitment-validation) returns true.
 
 #### 11.1.8 Nested SegWit (P2WSH-in-P2SH, P2WPKH-in-P2SH)
 
@@ -3622,7 +3624,7 @@ For P2WSH-in-P2SH:
 - **Witness**: Contains witness script as last element
 - **Validation**: Witness program is 32 bytes, witness script (last witness element) must hash to program
 
-**Nested SegWit Detection**: $\text{IsNestedSegWit}(redeem) = (redeem[0] = 0x00) \land ((redeem[1] = 0x14) \lor (redeem[1] = 0x20))$
+**Nested SegWit Detection**: $\text{IsNestedSegWit}(redeem) = (|redeem| = 2 + redeem[1]) \land (redeem[0] = 0x00) \land ((redeem[1] = 0x14) \lor (redeem[1] = 0x20))$. The script is 22 bytes when the second byte is $0x14$, and 34 bytes when it is $0x20$.
 
 **Theorem 11.1.2** (Nested SegWit SigVersion): P2WSH-in-P2SH and P2WPKH-in-P2SH witness validation uses $\text{SigVersion} = \text{WitnessV0}$ and BIP143 sighash. $\text{SCRIPT\_VERIFY\_WITNESS\_PUBKEYTYPE}$ ($0x8000$) is the policy rule that a v0 witness public key be compressed. It is not a block flag, and it does **not** select Tapscript semantics for nested SegWit v0 spends.
 
