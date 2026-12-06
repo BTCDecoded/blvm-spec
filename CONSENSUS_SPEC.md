@@ -354,9 +354,9 @@ Script execution, flags, and signature-operation counting.
 - **Implementation:** `sigop::count_witness_sigops`, `sigop::count_tapscript_sigops` — Z3-verified (spec_locked)
 
 ### SC-010
-- **Rule:** Tapscript sigop budget MUST count opcodes 0xac, 0xad, 0xba only at opcode positions (not inside pushes).
-- **Specification:** [§11.2.8](PROTOCOL.md#1128-tapscript-opcodes-and-sigop-counting-bip-342) CountTapscriptSigOps
-- **Implementation:** `sigop::count_tapscript_sigops` — Z3-verified (spec_locked)
+- **Rule:** CountTapscriptSigOps MUST count opcodes 0xac, 0xad, and 0xba only at opcode positions, not inside pushes. That count is not the validation budget.
+- **Specification:** [§11.2.8](PROTOCOL.md#1128-tapscript-opcodes-and-sigop-counting-bip-342) CountTapscriptSigOps, Tapscript validation budget
+- **Implementation:** `sigop::count_tapscript_sigops` — Z3-verified (spec_locked). The budget is the execution-time check, not this function.
 
 ### SC-011
 - **Rule:** When SCRIPT_VERIFY_NULLDUMMY is set, the extra stack element under the OP_CHECKMULTISIG signatures MUST be zero-length. OP_0 pushes that element. A one-byte 0x00 MUST fail. The check runs in the script being executed. `n` is the top stack item and `m` is under the `n` public keys.
@@ -374,7 +374,7 @@ Script execution, flags, and signature-operation counting.
 - **Implementation:** `script::eval_script` — Z3-verified (spec_locked)
 
 ### SC-014
-- **Rule:** Under SCRIPT_VERIFY_MINIMALIF, IF/NOTIF condition bytes MUST be minimal: empty is valid; length > 1 is invalid.
+- **Rule:** Under SCRIPT_VERIFY_MINIMALIF, IF/NOTIF condition bytes MUST be empty or exactly 0x01.
 - **Specification:** [§5.2.4](PROTOCOL.md#524-conditional-opcode-execution) IsMinimalIfCondition, **F_MinimalIfEmptyTrue**, **F_MinimalIfLongFalse**
 - **Implementation:** `script::control_flow::is_minimal_if_condition` — Z3-verified (F_* formulas)
 
@@ -886,7 +886,7 @@ Taproot spending rules (Orange Paper [§11.2](PROTOCOL.md#112-taproot)).
 - **Implementation:** `taproot::validate_taproot_transaction` — Z3-verified (spec_locked)
 
 ### TAP-003
-- **Rule:** Output key MUST equal internal_key + TapTweak(merkle_root) × G.
+- **Rule:** Output key MUST equal internal_key + TapTweak(merkle_root) × G. The low bit of the control block's first byte is that output key's Y parity and is checked with the tweak. The rest of the byte is the leaf version.
 - **Specification:** [§11.2.2](PROTOCOL.md#1122-taproot-key-operations) ValidateTaprootKeyAggregation
 - **Implementation:** `taproot::validate_taproot_key_aggregation` — Z3-verified (spec_locked)
 
@@ -916,7 +916,7 @@ Taproot spending rules (Orange Paper [§11.2](PROTOCOL.md#112-taproot)).
 - **Implementation:** `taproot::compute_tapscript_signature_hash` — Z3-verified (spec_locked)
 
 ### TAP-009
-- **Rule:** OP_CHECKMULTISIG and OP_CHECKMULTISIGVERIFY MUST be disabled in tapscript.
+- **Rule:** OP_CHECKMULTISIG and OP_CHECKMULTISIGVERIFY fail when they run in a tapscript. A branch not taken does not fail.
 - **Specification:** [§11.2.8](PROTOCOL.md#1128-tapscript-opcodes-and-sigop-counting-bip-342) Tapscript Opcodes
 - **Implementation:** `script::eval_script` — Z3-verified (spec_locked)
 
@@ -924,6 +924,21 @@ Taproot spending rules (Orange Paper [§11.2](PROTOCOL.md#112-taproot)).
 - **Rule:** In tapscript, the OP_SUCCESS bytes MUST make the script succeed when present anywhere, including an unexecuted branch. 0xcc stays in that set until CSFS is active. In a legacy or witness-v0 script those bytes MUST fail.
 - **Specification:** [§5.2.1](PROTOCOL.md#521-p2sh-push-only-validation) opcode table
 - **Implementation:** `script::is_op_success`, `script::eval_script_with_context_full_inner` — Z3 consensus-set `tapscript_op_success`
+
+### TAP-011
+- **Rule:** In a tapscript, OP_CHECKSIG and OP_CHECKSIGVERIFY have no numeric argument. An empty signature is false. An empty key fails. A key that is neither empty nor 32 bytes accepts a non-empty signature when SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_PUBKEYTYPE is clear.
+- **Specification:** [§11.2.8](PROTOCOL.md#1128-tapscript-opcodes-and-sigop-counting-bip-342) OP_CHECKSIGADD
+- **Implementation:** `script::eval_checksig_tapscript`
+
+### TAP-012
+- **Rule:** A leaf version other than 0xc0 passes once its place in the tree is shown, and its script is not run.
+- **Specification:** [§11.2.3](PROTOCOL.md#1123-taproot-script-path) ValidateTaprootScriptPath
+- **Implementation:** `taproot::parse_taproot_script_path_witness`
+
+### TAP-013
+- **Rule:** In a tapscript, OP_IF and OP_NOTIF accept only an empty condition or the byte 0x01, whether or not MINIMALIF is set.
+- **Specification:** [§5.2.4](PROTOCOL.md#524-conditional-opcode-execution) IsMinimalIfCondition
+- **Implementation:** `script::control_flow::is_minimal_if_condition`
 
 ---
 
