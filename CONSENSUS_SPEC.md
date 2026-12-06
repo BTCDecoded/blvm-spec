@@ -64,7 +64,7 @@ Rules H01–H08 from Orange Paper [§5.3.1](PROTOCOL.md#531-header-validation).
 - **Implementation:** `block::header::validate_block_header` — Z3-verified (F_HeaderBitsFloor)
 
 ### HDR-007
-- **Rule:** A block header's compact bits MUST equal `next_required_bits` for that height, and double-SHA256(serialized header) MUST be less than or equal to ExpandTarget(those bits). Matching an ancestor's bits is not a substitute for the hash check. A header that meets an easier self-claimed target is invalid. Off a retarget boundary the required bits are the parent's, except where testnet, testnet4, or regtest allows the proof-of-work limit after a gap of more than two target spacings. On a boundary the required bits are the clamped retarget, capped at the proof-of-work limit. Regtest does not retarget. `connect_block_inner` compares bits when an ancestor callback is supplied, then checks the hash, and does both before BIP54.
+- **Rule:** A block header's compact bits MUST equal `next_required_bits` for that height, and double-SHA256(serialized header) MUST be less than or equal to ExpandTarget(those bits). Matching an ancestor's bits is not a substitute for the hash check. A header that meets an easier self-claimed target is invalid. Off a retarget boundary the required bits are the parent's, except where testnet, testnet4, or regtest allows the proof-of-work limit after a gap of more than two target spacings. Any other walks back to the nearest block that does not state the limit or stands at a retarget. At a retarget the allowance does not apply. On a boundary the required bits are the clamped retarget, capped at the proof-of-work limit. Regtest does not retarget. `connect_block_inner` compares bits when an ancestor callback is supplied, then checks the hash, and does both before BIP54.
 - **Specification:** [§5.3.1](PROTOCOL.md#531-header-validation) H07, [§7.1](PROTOCOL.md#71-difficulty-adjustment) GetNextWorkRequired, [§7.2](PROTOCOL.md#72-block-validation) CheckProofOfWork
 - **Implementation:** `pow::next_required_bits`, `pow::check_proof_of_work`, called from `block::connect::connect_block_inner` — Z3-verified predicate (Tier 1)
 
@@ -101,7 +101,7 @@ Rules governing block body composition and connection.
 - **Implementation:** `block::connect::connect_block_inner` → `transaction::check_tx_inputs` — Z3-verified (spec_locked)
 
 ### BLK-005
-- **Rule:** Every transaction in a block MUST pass script verification (VerifyScript) against the evolving UTXO set, except a production assume-valid skip: the block height is below the configured assume-valid height, an assume-valid hash is set, and chainwork meets the minimum. Signature-operation cost is still counted on that path.
+- **Rule:** Every transaction in a block MUST pass script verification (VerifyScript) against the evolving UTXO set, except an ancestor of the assumed-valid block, under the best header, with two weeks of work above it. Signature-operation cost is still counted on that path.
 - **Specification:** [§5.3](PROTOCOL.md#53-block-validation) ConnectBlock, [§5.2](PROTOCOL.md#52-script-execution) VerifyScript
 - **Implementation:** `block::connect::connect_block_inner` → `script::verify_script` — Z3-verified (spec_locked)
 
@@ -389,7 +389,7 @@ Script execution, flags, and signature-operation counting.
 - **Implementation:** `block::script_cache::get_block_script_flags` — Z3-verified (spec_locked)
 
 ### SC-017
-- **Rule:** The block script mask MUST start as `P2SH | WITNESS | TAPROOT` for every transaction in the block. A script-flag exception hash replaces that mask. `SCRIPT_VERIFY_WITNESS` MUST NOT depend on a non-empty witness or on `IsSegWitTransaction`.
+- **Rule:** The block script mask MUST start as `P2SH | WITNESS | TAPROOT` for every transaction in the block. A script-flag exception hash replaces that mask. An exception may replace it with a smaller set. `DERSIG`, `CHECKLOCKTIMEVERIFY`, `CHECKSEQUENCEVERIFY`, and `NULLDUMMY` are then OR'd at their activation heights. `SCRIPT_VERIFY_WITNESS` MUST NOT depend on a non-empty witness or on `IsSegWitTransaction`.
 - **Specification:** [§5.2.5](PROTOCOL.md#525-script-verification-flags) block script mask, [§5.2.6](PROTOCOL.md#526-script-flag-exceptions) ScriptFlagExceptions
 - **Implementation:** `block::script_cache::get_block_script_verify_flags_core` — the connect mask. `get_block_script_flags` is not the connect path.
 
@@ -555,13 +555,13 @@ Canonical activation and deactivation heights for this register (**not** Orange 
 
 | Fork | BIP | Mainnet | Testnet | Regtest | Signet | Enforced by |
 |------|-----|---------|---------|---------|--------|-------------|
-| P2SH | 16 | 173,805 | 0 | 0 | 0 | `CalculateScriptFlags` / `ForkId::Bip16` |
+| P2SH | 16 | baseline mask | 0 | 0 | 0 | `get_block_script_verify_flags_core`. Height 173,805 gates `CalculateScriptFlags` only |
 | Height in coinbase | 34 | 227,931 | 21,111 | 1 | 1 | `BIP34Check`, `BIP90Check` (min version 2) |
 | Strict DER | 66 | 363,725 | 330,776 | 1 | 1 | `BIP66Check`, `BIP90Check` (min version 3) |
 | CLTV | 65 | 388,381 | 581,885 | 1 | 1 | `BIP65Check`, `BIP90Check` (min version 4) |
 | CSV + sequence locks | 68/112 | 419,328 | 770,112 | 1 | 1 | `CalculateSequenceLocks`, `CalculateScriptFlags` |
 | Median time past | 113 | 419,328 | 770,112 | 0 | 1 | H05 header floor whenever a time context is present. These heights are the BIP113 locktime cutoff in `enforce_tx_finality`, not a gate on the header check |
-| SegWit v0 | 141 | 481,824 | 834,624 | 0 | 1 | `ValidateSegWitBlock`, witness flags |
+| SegWit v0 | 141 | 481,824 | 834,624 | 0 | 1 | `ValidateSegWitBlock` (witness data on the block and the commitment). Spending a witness program follows the mask |
 | NULLDUMMY | 147 | 481,824 | 834,624 | 0 | 1 | `get_block_script_verify_flags_core` |
 | Taproot | 341/342 | 709,632 | 2,011,968 | 0 | 1 | Taproot validation, `TaprootActivationHeight` |
 | CTV | 119 | — (disabled) | — (disabled) | 0 | — (disabled) | `BIP119Check` (feature-gated; `u64::MAX` = never) |
@@ -579,7 +579,7 @@ Canonical activation and deactivation heights for this register (**not** Orange 
 
 | Condition (height h) | Minimum version |
 |----------------------|-----------------|
-| h < BIP34 activation | 1 |
+| h < BIP34 activation | none (version 0 is valid) |
 | BIP34 ≤ h < BIP66 | 2 |
 | BIP66 ≤ h < BIP65 | 3 |
 | h ≥ BIP65 activation | 4 |
@@ -646,9 +646,9 @@ BIP activation rule entries (refer to **[§8 of this register](#8-activation-hei
 - **Implementation:** `block::script_cache::calculate_base_script_flags_for_block` — Z3-verified (spec_locked)
 
 ### SF-006
-- **Rule:** SegWit (BIP141/143/147) MUST activate at mainnet height 481,824.
+- **Rule:** NULLDUMMY is added at mainnet height 481,824. Witness data on the block and the commitment use that height. Spending a witness program follows the mask.
 - **Specification:** [§11.1](PROTOCOL.md#111-segregated-witness-segwit), [§5.4.5](PROTOCOL.md#545-bip147-nulldummy-enforcement) BIP147Check
-- **Implementation:** `block::script_cache::calculate_base_script_flags_for_block` — Z3-verified (spec_locked)
+- **Implementation:** `block::script_cache::calculate_base_script_flags_for_block` adds NULLDUMMY at that height. It does not set WITNESS and does not check witness data or the commitment.
 
 ### SF-007
 - **Rule:** Taproot (BIP341/342) MUST activate at mainnet height 709,632.
@@ -737,7 +737,7 @@ Numeric limits referenced by consensus rules (Orange Paper [§4](PROTOCOL.md#4-c
 - **Implementation:** `script::eval_script`, `witness::validate_segwit_witness_structure` — Z3-verified (spec_locked)
 
 ### CONST-008
-- **Rule:** On mainnet, testnet, testnet4, and signet, difficulty MUST adjust every 2,016 blocks with target spacing 600 seconds. Regtest MUST NOT retarget. Testnet, testnet4, and regtest MUST allow the proof-of-work limit when the header timestamp is more than two target spacings after the parent.
+- **Rule:** On mainnet, testnet, testnet4, and signet, difficulty MUST adjust every 2,016 blocks with target spacing 600 seconds. Regtest MUST NOT retarget. Off a retarget, testnet, testnet4, and regtest MUST allow the proof-of-work limit when the header timestamp is more than two target spacings after the parent, and otherwise walk back to the nearest block that does not state the limit or stands at a retarget. At a retarget the allowance does not apply.
 - **Specification:** [§4.4](PROTOCOL.md#44-difficulty-constants), [§7.1](PROTOCOL.md#71-difficulty-adjustment) GetNextWorkRequired
 - **Implementation:** `pow::next_required_bits` — Z3-verified (Tier 1)
 
@@ -799,12 +799,12 @@ Difficulty encoding and validation (Orange Paper [§7](PROTOCOL.md#7-proof-of-wo
 - **Implementation:** `pow::expand_target` — Z3-verified (F_* formulas)
 
 ### POW-003
-- **Rule:** GetNextWorkRequired result MUST be > 0 and ≤ MAX_TARGET.
+- **Rule:** GetNextWorkRequired result MUST be ≤ MAX_TARGET. It may be 0.
 - **Specification:** [§7.1](PROTOCOL.md#71-difficulty-adjustment) **Theorem 7.1.2**, **F_NextWorkClamped**
-- **Implementation:** `pow::get_next_work_required` — Z3-verified (F_* formulas)
+- **Implementation:** `pow::next_required_bits` — the connect path. `pow::get_next_work_required` still refuses 0 and is not that path.
 
 ### POW-004
-- **Rule:** CompressTarget MUST be the inverse of ExpandTarget for valid compact encodings.
+- **Rule:** Write-then-read of CompressTarget keeps the three bytes. Read-then-write need not. ExpandTarget(CompressTarget(T)) ≤ T.
 - **Specification:** [§7.1](PROTOCOL.md#71-difficulty-adjustment) GetNextWorkRequired (Compress step)
 - **Implementation:** `pow::compress_target` — Z3-verified (Tier 1 + spec_locked)
 
