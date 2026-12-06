@@ -638,7 +638,7 @@ Where $\text{IsPushOpcode}(op) \iff op \in \text{PushOpcode}$, and $\text{PushOp
 - OP_RESERVED: $op = 0x50$
 - OP_1 through OP_16: $0x51 \leq op \leq 0x60$
 
-In tapscript, an opcode is an immediate success when it occurs anywhere in the script, including an unexecuted branch, and it equals $0x50$ or $0x62$, or lies in $0x7e \leq op \leq 0x81$, $0x83 \leq op \leq 0x86$, $0x89 \leq op \leq 0x8a$, $0x8d \leq op \leq 0x8e$, $0x95 \leq op \leq 0x99$, or $0xbb \leq op \leq 0xfe$. $0xcc$ stays in that set until CSFS is active. The block mask does not set `DISCOURAGE_OP_SUCCESS`. In a legacy or witness-v0 script those bytes are disabled and fail.
+In tapscript, an opcode is an immediate success when it occurs anywhere in the script, including an unexecuted branch, and it equals $0x50$ or $0x62$, or lies in $0x7e \leq op \leq 0x81$, $0x83 \leq op \leq 0x86$, $0x89 \leq op \leq 0x8a$, $0x8d \leq op \leq 0x8e$, $0x95 \leq op \leq 0x99$, or $0xbb \leq op \leq 0xfe$. $0xcc$ stays in that set until CSFS is active. The block mask does not set `DISCOURAGE_OP_SUCCESS`. In a legacy or witness-v0 script, the fifteen disabled opcodes fail wherever they stand, and so do `OP_VERIF` and `OP_VERNOTIF`. Those fifteen are `OP_CAT` through `OP_RIGHT`, `OP_INVERT` through `OP_XOR`, `OP_2MUL`, `OP_2DIV`, `OP_MUL`, `OP_DIV`, `OP_MOD`, `OP_LSHIFT`, and `OP_RSHIFT`. `OP_RESERVED`, `OP_VER`, `OP_RESERVED1`, `OP_RESERVED2`, and the bytes $0xbb$ through $0xfe$ fail only when they run. `OP_VERIF` and `OP_VERNOTIF` are not in the success set.
 
 **Opcode table** (name, byte, minimum stack, operation word):
 
@@ -650,7 +650,7 @@ In tapscript, an opcode is an immediate success when it occurs anywhere in the s
 | OP_PUSHDATA2 | 0x4d | 0 | push |
 | OP_PUSHDATA4 | 0x4e | 0 | push |
 | OP_1NEGATE | 0x4f | 0 | pushneg |
-| OP_RESERVED | 0x50 | 0 | disabled |
+| OP_RESERVED | 0x50 | 0 | when-run |
 | OP_1 | 0x51 | 0 | pushn |
 | OP_TRUE | 0x51 | 0 | pushn |
 | OP_2 | 0x52 | 0 | pushn |
@@ -669,17 +669,17 @@ In tapscript, an opcode is an immediate success when it occurs anywhere in the s
 | OP_15 | 0x5f | 0 | pushn |
 | OP_16 | 0x60 | 0 | pushn |
 | OP_NOP | 0x61 | 0 | nop |
-| OP_VER | 0x62 | 0 | disabled |
+| OP_VER | 0x62 | 0 | when-run |
 | OP_IF | 0x63 | 1 | control |
 | OP_NOTIF | 0x64 | 1 | control |
 | OP_VERIF | 0x65 | 0 | disabled |
 | OP_VERNOTIF | 0x66 | 0 | disabled |
 | OP_ELSE | 0x67 | 0 | control |
-| OP_ENDIF | 0x68 | 1 | control |
+| OP_ENDIF | 0x68 | 0 | control |
 | OP_VERIFY | 0x69 | 1 | verify |
 | OP_RETURN | 0x6a | 0 | fail |
 | OP_TOALTSTACK | 0x6b | 1 | altstack |
-| OP_FROMALTSTACK | 0x6c | 1 | altstack |
+| OP_FROMALTSTACK | 0x6c | 0 | altstack |
 | OP_2DROP | 0x6d | 2 | drop |
 | OP_2DUP | 0x6e | 2 | 2dup |
 | OP_3DUP | 0x6f | 3 | 3dup |
@@ -708,8 +708,8 @@ In tapscript, an opcode is an immediate success when it occurs anywhere in the s
 | OP_XOR | 0x86 | 0 | disabled |
 | OP_EQUAL | 0x87 | 2 | equal |
 | OP_EQUALVERIFY | 0x88 | 2 | equalverify |
-| OP_RESERVED1 | 0x89 | 0 | disabled |
-| OP_RESERVED2 | 0x8a | 0 | disabled |
+| OP_RESERVED1 | 0x89 | 0 | when-run |
+| OP_RESERVED2 | 0x8a | 0 | when-run |
 | OP_1ADD | 0x8b | 1 | add1 |
 | OP_1SUB | 0x8c | 1 | sub1 |
 | OP_2MUL | 0x8d | 0 | disabled |
@@ -745,8 +745,8 @@ In tapscript, an opcode is an immediate success when it occurs anywhere in the s
 | OP_CODESEPARATOR | 0xab | 0 | nop |
 | OP_CHECKSIG | 0xac | 2 | checksig |
 | OP_CHECKSIGVERIFY | 0xad | 2 | checksig |
-| OP_CHECKMULTISIG | 0xae | 2 | checksig |
-| OP_CHECKMULTISIGVERIFY | 0xaf | 2 | checksig |
+| OP_CHECKMULTISIG | 0xae | 3 | checksig |
+| OP_CHECKMULTISIGVERIFY | 0xaf | 3 | checksig |
 | OP_NOP1 | 0xb0 | 0 | nop |
 | OP_CHECKLOCKTIMEVERIFY | 0xb1 | 1 | bip65 |
 | OP_NOP2 | 0xb1 | 0 | nop |
@@ -791,7 +791,7 @@ Signature operations (sigops) are counted to enforce the `MAX_BLOCK_SIGOPS_COST`
 **Properties**:
 - Non-negative: $result \geq 0$
 
-**Note**: Sigop count is bounded by script length ($result \leq |s|$) and is zero for empty scripts ($|s| = 0 \implies result = 0$).
+**Note**: Sigop count is zero for empty scripts ($|s| = 0 \implies result = 0$).
 
 For script $s$ and accurate flag $a$, walk opcodes. A push is one opcode: the bytes of its payload are skipped and are not counted. The previous opcode, not the previous byte, decides an accurate multisig count.
 
@@ -1405,9 +1405,9 @@ Let $n = |sig|$. $\text{IsStrictDER}(sig)$ holds only when all of the following 
 
 $$\forall sig \in \mathbb{S}, h \geq H_{66} : \text{BIP66Check}(sig, h) = \text{valid} \implies \text{IsStrictDER}(sig)$$
 
-**Theorem 5.4.3** (BIP66 Strict DER Enforcement): BIP66 ensures all signatures after activation height are strictly DER-encoded.
+**Theorem 5.4.3** (BIP66 Strict DER Enforcement): A signature that is checked against a key after activation height is strictly DER-encoded. `OP_CHECKMULTISIG` does not look at a signature it never reaches.
 
-*Proof*: For any signature $sig$ at height $h \geq H_{66}$, if $\neg \text{IsStrictDER}(sig)$, then $\text{BIP66Check}(sig, h) = \text{invalid}$, causing script validation to fail. This ensures that all signatures after activation conform to strict DER encoding, preventing signature malleability.
+*Proof*: For a signature that is checked against a key at height $h \geq H_{66}$, if $\neg \text{IsStrictDER}(sig)$, then $\text{BIP66Check}(sig, h) = \text{invalid}$ and the script fails. A signature the check never reaches is not part of that rule.
 
 **Formula** (**F_BIP66ActivationBelow**):
 $$result == 1$$
@@ -1515,7 +1515,7 @@ $$\text{DecodeCScriptNum}(bytes) = \begin{cases}
 
 Where $\text{DecodeLittleEndian}(bytes)$ decodes bytes as a minimal little-endian signed integer.
 
-**OP_CHECKMULTISIG Stack Consumption**: OP_CHECKMULTISIG consumes $m + n + 2$ stack elements where:
+**OP_CHECKMULTISIG Stack Consumption**: OP_CHECKMULTISIG consumes $m + n + 3$ stack elements where:
 1. $m$ signatures
 2. $n$ public keys
 3. $n = \text{DecodeCScriptNum}(stack[|stack|-1])$ (public key count, the top item, decoded via CScriptNum)
@@ -1525,9 +1525,9 @@ Where $\text{DecodeLittleEndian}(bytes)$ decodes bytes as a minimal little-endia
 **Properties**:
 - CScriptNum decoding: $m = \text{DecodeCScriptNum}(m_{bytes})$ and $n = \text{DecodeCScriptNum}(n_{bytes})$ where $m_{bytes}$ and $n_{bytes}$ are the byte strings on the stack
 - Empty array handling: $|m_{bytes}| = 0 \implies m = 0$ (empty array decodes to 0)
-- Minimal encoding: $m_{bytes}$ and $n_{bytes}$ must be minimally encoded (no leading zeros except for sign)
+- Minimal encoding of $m_{bytes}$ and $n_{bytes}$ is `MINIMALDATA`. The block mask does not set that flag.
 
-**Theorem 5.4.5** (BIP147 NULLDUMMY Enforcement): When `SCRIPT_VERIFY_NULLDUMMY` is set, the extra stack element under the `OP_CHECKMULTISIG` signatures is zero-length.
+**Theorem 5.4.5** (BIP147 NULLDUMMY Enforcement): When `SCRIPT_VERIFY_NULLDUMMY` is set, the extra stack element under the `OP_CHECKMULTISIG` or `OP_CHECKMULTISIGVERIFY` signatures is zero-length. The opcode is the same check.
 
 *Proof*: The interpreter pops $n$, the $n$ keys, $m$, and the $m$ signatures, then requires the next element to be empty. The flag is off before BIP147, so a non-empty dummy passes. The same check applies to a redeem script and a witness script.
 
@@ -1696,7 +1696,7 @@ Where $\text{LocktimeType}(x) = \begin{cases} \text{BlockHeight} & x < 5\times10
 
 **OP_CHECKLOCKTIMEVERIFY (opcode 0xb1)**:
 - **Stack Input**: $[lt]$ where $lt$ is a locktime value (encoded as minimal byte string)
-- **Stack Output**: Nothing (opcode fails if locktime check doesn't pass)
+- **Stack Output**: The operand stays.
 - **Validation**: $\text{BIP65Check}(tx, i, \text{DecodeLocktime}(lt), h) = \text{valid}$
 
 **Locktime Type Determination**: 
@@ -2989,17 +2989,16 @@ Where [secp256k1](https://en.bitcoin.it/wiki/Secp256k1) is the [elliptic curve](
 
 *Proof*: This follows directly from the security of [ECDSA](https://tools.ietf.org/html/rfc6979) with [secp256k1](https://www.secg.org/sec2-v2.pdf). Any successful signature forgery would imply a solution to the discrete logarithm problem in the secp256k1 group, which is believed to be computationally infeasible.
 
-**Script Security**: For script $s$ and flags $f$:
-$$\text{ScriptSecure}(s, f) = |s| \leq L_{script} \land \text{OpCount}(s) \leq L_{ops}$$
+**Script Security**: For a Base or WitnessV0 script $s$ and flags $f$, $\text{ScriptSecure}(s, f) = |s| \leq L_{script} \land \text{OpCount}(s) \leq L_{ops}$. A Tapscript is held to neither limit.
 
 **Theorem 8.4** (Script Execution Bounds): Script execution is bounded in time and space.
 
 *Proof*: From the script limits:
-- Maximum script size: $L_{script} = 10,000$ bytes
-- Maximum operations: $L_{ops} = 201$
+- Maximum script size: $L_{script} = 10,000$ bytes for Base and WitnessV0. A Tapscript is not held to this limit.
+- Maximum operations: $L_{ops} = 201$ for Base and WitnessV0. A Tapscript is not held to this cap.
 - Maximum combined stack and altstack size: $L_{stack} = 1,000$ (where $|stack| + |altstack| \leq L_{stack}$)
 
-Since each operation takes constant time and the combined stack and altstack size is bounded, script execution is [$O(L_{ops}) = O(1)$](https://en.wikipedia.org/wiki/Big_O_notation) in the worst case.
+For Base and WitnessV0, each operation takes constant time and the combined stack and altstack size is bounded, so script execution is [$O(L_{ops}) = O(1)$](https://en.wikipedia.org/wiki/Big_O_notation) in the worst case.
 
 **Remark (Script Stack Amplification).** Theorem 8.4 establishes $O(L_{\text{ops}})$
 execution time. The constant factor concealed by this bound is non-trivial.

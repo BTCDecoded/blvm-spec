@@ -359,12 +359,12 @@ Script execution, flags, and signature-operation counting.
 - **Implementation:** `sigop::count_tapscript_sigops` — Z3-verified (spec_locked). The budget is the execution-time check, not this function.
 
 ### SC-011
-- **Rule:** When SCRIPT_VERIFY_NULLDUMMY is set, the extra stack element under the OP_CHECKMULTISIG signatures MUST be zero-length. OP_0 pushes that element. A one-byte 0x00 MUST fail. The check runs in the script being executed. `n` is the top stack item and `m` is under the `n` public keys.
+- **Rule:** When SCRIPT_VERIFY_NULLDUMMY is set, the extra stack element under the OP_CHECKMULTISIG or OP_CHECKMULTISIGVERIFY signatures MUST be zero-length. The opcode is the same check. OP_0 pushes that element. A one-byte 0x00 MUST fail. The check runs in the script being executed. `n` is the top stack item and `m` is under the `n` public keys.
 - **Specification:** [§5.4.5](PROTOCOL.md#545-bip147-nulldummy-enforcement) **Theorem 5.4.5**, **Theorem 5.4.5.1**
 - **Implementation:** `script::execute_opcode_with_context_full` — Z3 consensus-set `checkmultisig_stack`. `bip_validation::check_bip147` inspects a bare scriptPubKey and is not the connect path.
 
 ### SC-012
-- **Rule:** After BIP66 activation, ECDSA signatures MUST be strictly DER-encoded.
+- **Rule:** After BIP66 activation, an ECDSA signature that is checked against a key MUST be strictly DER-encoded. OP_CHECKMULTISIG does not look at a signature it never reaches.
 - **Specification:** [§5.4.3](PROTOCOL.md#543-bip66-strict-der-signature-validation) BIP66Check, **Theorem 5.4.3**
 - **Implementation:** `bip_validation::check_bip66` — Z3-verified (spec_locked)
 
@@ -419,7 +419,7 @@ Script execution, flags, and signature-operation counting.
 - **Implementation:** `script::script_num_decode` — Z3-verified (spec_locked)
 
 ### SC-023
-- **Rule:** When SCRIPT_VERIFY_P2SH is set and the scriptPubKey is the 23-byte HASH160 pattern, a true hash match MUST be followed by EvalScript of the last scriptSig push. OP_RESERVED in that redeem fails. The redeem runs after scriptPubKey and before the witness.
+- **Rule:** When SCRIPT_VERIFY_P2SH is set and the scriptPubKey is the 23-byte HASH160 pattern, a true hash match MUST be followed by EvalScript of the last scriptSig push. OP_RESERVED in that redeem fails only when it runs. A branch not taken does not fail. The redeem runs after scriptPubKey and before the witness.
 - **Specification:** [§5.2](PROTOCOL.md#52-script-execution) VerifyScript step 4
 - **Implementation:** `script::verify_script` (`apply_p2sh_redeem`)
 
@@ -732,7 +732,7 @@ Numeric limits referenced by consensus rules (Orange Paper [§4](PROTOCOL.md#4-c
 - **Implementation:** `transaction::check_coinbase_maturity` — spec_locked [§5.1](PROTOCOL.md#51-transaction-validation)
 
 ### CONST-007
-- **Rule:** Scripts MUST respect L_script = 10,000, L_stack = 1,000, L_ops = 201, L_element = 520.
+- **Rule:** Base and WitnessV0 scripts MUST respect L_script = 10,000 and L_ops = 201. A Tapscript is held to neither. Every script respects L_stack = 1,000 and L_element = 520.
 - **Specification:** [§4.3](PROTOCOL.md#43-script-constants)
 - **Implementation:** `script::eval_script`, `witness::validate_segwit_witness_structure` — Z3-verified (spec_locked)
 
@@ -921,7 +921,7 @@ Taproot spending rules (Orange Paper [§11.2](PROTOCOL.md#112-taproot)).
 - **Implementation:** `script::eval_script` — Z3-verified (spec_locked)
 
 ### TAP-010
-- **Rule:** In tapscript, the OP_SUCCESS bytes MUST make the script succeed when present anywhere, including an unexecuted branch. 0xcc stays in that set until CSFS is active. In a legacy or witness-v0 script those bytes MUST fail.
+- **Rule:** In tapscript, the OP_SUCCESS bytes MUST make the script succeed when present anywhere, including an unexecuted branch. 0x50, 0x62, 0x89, 0x8a, and bb–fe stay in that set. 0xcc stays in that set until CSFS is active. In a legacy or witness-v0 script, the fifteen disabled opcodes fail wherever they stand, and so do OP_VERIF and OP_VERNOTIF. OP_RESERVED, OP_VER, OP_RESERVED1, OP_RESERVED2, and bb–fe fail only when they run.
 - **Specification:** [§5.2.1](PROTOCOL.md#521-p2sh-push-only-validation) opcode table
 - **Implementation:** `script::is_op_success`, `script::eval_script_with_context_full_inner` — Z3 consensus-set `tapscript_op_success`
 
