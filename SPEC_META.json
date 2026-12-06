@@ -1,8 +1,8 @@
 {
-  "version": "0.0.0-dev+4164e43",
-  "git_describe": "4164e43",
-  "sha": "4164e43dc944b7b42a356ff7808fdbb5b0f6508a",
-  "ref": "fix/orange-paper-spec",
+  "version": "0.0.0-dev+7e9de7e",
+  "git_describe": "7e9de7e",
+  "sha": "7e9de7ed3e2dd7e3a260995aa62d8fb28c599556",
+  "ref": "main",
   "content_sha256": "798499f1572ab3ad906e239c336c7ef04528fe73101699166ce1bfd0da2a6744",
-  "generated_at": "2026-12-06T16:30:24.870Z"
+  "generated_at": "2026-12-06T16:31:29.275Z"
 }
