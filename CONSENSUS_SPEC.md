@@ -496,7 +496,7 @@ Height-dependent, time-dependent, and sequence-lock rules.
 - **Implementation:** `sequence_locks::calculate_sequence_locks` — Z3-verified (spec_locked)
 
 ### CTX-005
-- **Rule:** Time-based sequence locks MUST use value × 512 seconds added to coin MTP − 1.
+- **Rule:** Time-based sequence locks MUST use value × 512 seconds added to the median time of the block before the one that confirmed the coin, minus 1.
 - **Specification:** [§5.5](PROTOCOL.md#55-sequence-locks-bip68) CalculateSequenceLocks, **F_SequenceTimeEncoding**
 - **Implementation:** `sequence_locks::calculate_sequence_locks` — Z3-verified (F_* formulas)
 
@@ -506,7 +506,7 @@ Height-dependent, time-dependent, and sequence-lock rules.
 - **Implementation:** `sequence_locks::calculate_sequence_locks` — Z3-verified (F_* formulas)
 
 ### CTX-007
-- **Rule:** EvaluateSequenceLocks MUST return true iff block height > min_height (when set) AND block time > min_time (when set).
+- **Rule:** EvaluateSequenceLocks MUST return true iff block height > min_height (when set) AND the median time of the blocks before the block being judged > min_time (when set).
 - **Specification:** [§5.5](PROTOCOL.md#55-sequence-locks-bip68) EvaluateSequenceLocks, **F_EvalSeqLocks***, **Theorem 5.5.2**
 - **Implementation:** `sequence_locks::evaluate_sequence_locks` — Z3-verified (F_* formulas)
 
@@ -539,6 +539,11 @@ Height-dependent, time-dependent, and sequence-lock rules.
 - **Rule:** A relative-lock input whose prevout is missing MUST fail before that transaction's outputs are recorded.
 - **Specification:** [§5.5](PROTOCOL.md#55-sequence-locks-bip68) CalculateSequenceLocks
 - **Implementation:** `block::connect::enforce_relative_locks`
+
+### CTX-014
+- **Rule:** When the operand's bit 31 is clear and the transaction version is at least 2, OP_CHECKSEQUENCEVERIFY MUST fail when bit 31 of the input's own sequence is set, when the operand and the sequence are not the same kind, and when the operand's value is above the sequence's value.
+- **Specification:** [§5.5](PROTOCOL.md#55-sequence-locks-bip68) OP_CHECKSEQUENCEVERIFY
+- **Implementation:** `OP_CHECKSEQUENCEVERIFY` in `script` (`locktime::check_bip112` compares kind and value)
 
 ---
 
@@ -989,7 +994,7 @@ Implementation safety properties (Orange Paper [§13.3](PROTOCOL.md#133-engineer
 - **Implementation:** `blvm_primitives::serialization::*` — Z3-verified (property tests)
 
 ### ENG-003
-- **Rule:** Locktime type boundary at 500,000,000 MUST be consistent for CLTV and CSV.
+- **Rule:** The locktime type boundary at 500,000,000 is the CLTV rule only.
 - **Specification:** [§13.3.5](PROTOCOL.md#1335-integration-proofs) **Theorem 13.3.5.1**
 - **Implementation:** `locktime::get_locktime_type` — Z3-verified (F_* formulas)
 

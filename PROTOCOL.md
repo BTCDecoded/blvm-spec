@@ -1259,7 +1259,7 @@ Implementation contract for **ConnectBlock** (`connect_block_inner` in `blvm-con
 1. CheckFinalTx for every transaction (a non-final transaction is invalid before later checks)
 2. Header checks inside connect: H03–H06 (`validate_block_header`; H04 and H05 only with a time context), H01 and H02 (`check_bip90`), and H07 (`check_proof_of_work`, plus `next_required_bits` when ancestors are supplied). H08 runs before connect
 3. BIP checks (BIP30, BIP34, BIP54, …) gated by activation
-4. Transaction loop: CheckTransaction, CheckTxInputs, VerifyScript, sigop limit, and the consensus weight cap (weight above 4000000). Under production, VerifyScript is skipped below the assume-valid height when an assume-valid hash is set and chainwork meets the minimum. Signature-operation cost is still counted.
+4. Transaction loop: CheckTransaction, CheckTxInputs, VerifyScript, sigop limit, and the consensus weight cap (weight above 4000000). Under production, VerifyScript is skipped below the assume-valid height when an assume-valid hash is set and chainwork meets the minimum. Signature-operation cost is still counted. Before that loop, `enforce_relative_locks` calls `EvaluateSequenceLocks`.
 5. CheckCoinbaseSubsidy (coinbase output ≤ subsidy + fees) and the witness commitment when a witness is present
 6. ApplyTransaction to UTXO set; optional VerifyUtxoSupply invariant (debug)
 
@@ -2134,12 +2134,12 @@ When a minimum block height constraint is active ($\text{min\_height} \geq 0$) a
 **Formula** (**F_EvalSeqLocksTimeNotMet**):
 $$result = 0$$
 
-When a minimum timestamp constraint is active ($\text{min\_time} \geq 0$) and the current block time does not exceed it ($\text{time} \leq \text{min\_time}$), EvaluateSequenceLocks returns false (time locks not satisfied). The time guard `time > min_time` is false, short-circuiting the conjunction to false. Symmetric to F_EvalSeqLocksHeightNotMet.
+When a minimum timestamp constraint is active ($\text{min\_time} \geq 0$) and the median time of the blocks before the block being judged does not exceed it ($\text{time} \leq \text{min\_time}$), EvaluateSequenceLocks returns false (time locks not satisfied). The time guard `time > min_time` is false, short-circuiting the conjunction to false. Symmetric to F_EvalSeqLocksHeightNotMet. The parameter $\text{time}$ is that median.
 
 **Formula** (**F_EvalSeqLocksTimeMet**):
 $$result == true$$
 
-When a minimum timestamp constraint is active ($\text{min\_time} \geq 0$) and the block time strictly exceeds it ($\text{time} > \text{min\_time}$), and there is no height constraint ($\text{min\_height} < 0$), EvaluateSequenceLocks returns true (time locks satisfied). Symmetric to F_EvalSeqLocksHeightMet.
+When a minimum timestamp constraint is active ($\text{min\_time} \geq 0$) and the median time of the blocks before the block being judged strictly exceeds it ($\text{time} > \text{min\_time}$), and there is no height constraint ($\text{min\_height} < 0$), EvaluateSequenceLocks returns true (time locks satisfied). Symmetric to F_EvalSeqLocksHeightMet. The parameter $\text{time}$ is that median.
 
 **Formula** (**F_EvalSeqLocksBothMet**):
 $$result == true$$
@@ -2224,7 +2224,7 @@ Where:
     - $locktime\_value = \text{ExtractSequenceLocktimeValue}(i.\text{sequence})$
     - $locktime\_seconds = locktime\_value \times 512 = locktime\_value \ll 9$
     - $coin\_time = \text{GetMedianTimePast}(H_i)$ where $H_i$ is the last-up-to-11
-      headers ending at the block that confirmed input $i$ (height $ph[i]$)
+      headers ending at the block before the one that confirmed input $i$ (height $ph[i] - 1$)
     - $required\_time = coin\_time + locktime\_seconds - 1$
     - $\text{min\_time} = \max(\text{min\_time}, required\_time)$
   - Else (block-based):
@@ -2266,7 +2266,7 @@ Where $\text{LocktimeSatisfied}$ checks if the relative locktime constraint is m
 
 *Proof*: $\text{EvaluateSequenceLocks}$ is the case analysis of disabled / height / time guards. This is proven by blvm-spec-lock formal verification of **F_EvalSeqLocksDisabled**, **F_EvalSeqLocksHeightNotMet**, **F_EvalSeqLocksHeightMet**, **F_EvalSeqLocksTimeNotMet**, **F_EvalSeqLocksTimeMet**, and **F_EvalSeqLocksBothMet**.
 
-**OP_CHECKSEQUENCEVERIFY** (opcode `0xb2`), when the CSV flag is set, reads the same 5-byte signed script number as CLTV. If bit 31 of that non-negative value is set, the opcode succeeds on every transaction version and does not compare input sequences. Otherwise the transaction version is the unsigned 32-bit wire word and must be at least 2. Wire `0xffffffff` and wire `0x80000000` enable CSV. A version below 2 fails the opcode.
+**OP_CHECKSEQUENCEVERIFY** (opcode `0xb2`), when the CSV flag is set, reads the same 5-byte signed script number as CLTV. If bit 31 of that non-negative value is set, the opcode succeeds on every transaction version and does not compare input sequences. Otherwise the transaction version is the unsigned 32-bit wire word and must be at least 2. Wire `0xffffffff` and wire `0x80000000` enable CSV. A version below 2 fails the opcode. When that bit is clear and the version is at least 2, the opcode fails when bit 31 of the input's own sequence is set, when the operand and the sequence are not the same kind, and when the operand's value is above the sequence's value.
 
 **Formula** (**F_CsvVersionBelowTwoFails**):
 $$result == false$$
@@ -4331,13 +4331,11 @@ $0 \leq stack \leq L_{stack}$, $0 \leq alt \leq L_{stack}$, and $stack + alt \ge
 
 Integration proofs verify that different consensus modules work together correctly, ensuring that cross-module interactions maintain mathematical correctness.
 
-**Theorem 13.3.5.1** (BIP65/BIP112 Locktime Consistency): BIP65 (CLTV) and BIP112 (CSV) use shared locktime logic consistently:
+**Theorem 13.3.5.1** (CLTV locktime type): The boundary at $500{,}000{,}000$ is the CLTV type rule. It is not the kind of a relative lock.
 
-$$\forall lt \in \mathbb{N}_{32}:$$
-$$\text{DecodeLocktime}(\text{EncodeLocktime}(lt)) = lt \land$$
-$$\text{LocktimeType}(lt) \text{ is consistent for CLTV and CSV}$$
+$$\forall lt \in \mathbb{N}_{32}: \text{DecodeLocktime}(\text{EncodeLocktime}(lt)) = lt$$
 
-*Proof*: CLTV and CSV share $\text{LocktimeType}$. Type determination is proven by blvm-spec-lock formal verification of **F_LocktimeTypeIsHeight** and **F_LocktimeTypeIsTimestamp**. Encode/decode round-trip is not a Z3 arithmetic obligation.
+*Proof*: Below $500{,}000{,}000$ the type is a block height, and at or above it the type is a timestamp. That determination is proven by blvm-spec-lock formal verification of **F_LocktimeTypeIsHeight** and **F_LocktimeTypeIsTimestamp**. Encode/decode round-trip is not a Z3 arithmetic obligation. A relative lock's kind is bit 22 (`CTX-002`).
 
 **Formula** (**F_LocktimeTypeIsHeight**):
 $$result \geq 0$$

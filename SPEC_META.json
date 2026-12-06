@@ -1,8 +1,8 @@
 {
-  "version": "0.0.0-dev+81b3d25",
-  "git_describe": "81b3d25",
-  "sha": "81b3d25f18b3bc80e8541eca0648ca0867a50ab6",
-  "ref": "main",
-  "content_sha256": "fde29c3541cdf84838e764d2108d3823f0d1dd235ffd79b7703c90d4af092f06",
-  "generated_at": "2026-11-22T14:32:17.378Z"
+  "version": "0.0.0-dev+d113908",
+  "git_describe": "d113908",
+  "sha": "d1139083fcdeb99c99cd70db852693d4ba476a23",
+  "ref": "fix/sequence-lock-median",
+  "content_sha256": "bcf089060bf10d70323c5a7b4d70a48e83c97efa6a6b1a6475d8ca014f852de8",
+  "generated_at": "2026-12-06T05:31:40.027Z"
 }
