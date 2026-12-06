@@ -43,7 +43,7 @@ This paper presents a mathematical specification of the Bitcoin consensus protoc
      - 5.3.2 [Transaction Application Equivalence](#532-transaction-application-equivalence)
      - 5.3.3 [ConnectBlock Pipeline](#533-connectblock-pipeline)
    - 5.4 [BIP Validation Rules](#54-bip-validation-rules)
-     - 5.4.1 [BIP30: Duplicate Coinbase Prevention](#541-bip30-duplicate-coinbase-prevention)
+     - 5.4.1 [BIP30: Duplicate transaction ids](#541-bip30-duplicate-transaction-ids)
      - 5.4.2 [BIP34: Block Height in Coinbase](#542-bip34-block-height-in-coinbase)
      - 5.4.3 [BIP66: Strict DER Signatures](#543-bip66-strict-der-signature-validation)
      - 5.4.4 [BIP90: Block Version Enforcement](#544-bip90-block-version-enforcement)
@@ -270,7 +270,7 @@ $D_{interval} = 2016$ (blocks per difficulty adjustment period on mainnet, testn
 $T_{block} = 600$ (target block time in seconds, 10 minutes)  
 $T_{future} = 7200$ (maximum allowed block time in future, 2 hours, see [Block Validation](#53-block-validation))
 
-Testnet, testnet4, and regtest accept the proof-of-work limit as the required bits when the header timestamp is more than $2 \times T_{block}$ after the parent.
+Off a retarget, testnet, testnet4, and regtest accept the proof-of-work limit as the required bits when the header timestamp is more than $2 \times T_{block}$ after the parent, and otherwise walk back to the nearest block that does not state the limit or stands at a retarget. At a retarget the allowance does not apply.
 
 ## 5. State Transition Functions
 
@@ -397,19 +397,15 @@ $$\text{CalculateSighash}(tx, i, us, st, h) = \text{SHA256}(\text{SHA256}(\text{
 **SighashScriptCode**: $\mathcal{TX} \times \mathbb{N} \times \mathcal{US} \rightarrow \mathbb{S}$
 
 **Properties**:
-- P2SH handling: $result = \text{RedeemScript}(tx, i) \iff \text{IsP2SH}(us(tx.\text{inputs}[i].\text{prevout}).\text{scriptPubkey})$ (P2SH uses redeem script)
-- Non-P2SH handling: $result = us(tx.\text{inputs}[i].\text{prevout}).\text{scriptPubkey} \iff \neg \text{IsP2SH}(us(tx.\text{inputs}[i].\text{prevout}).\text{scriptPubkey})$ (non-P2SH uses scriptPubkey)
+- Executing subscript: the result is the script being run, from after the last executed $\text{OP\_CODESEPARATOR}$. A signature checked inside a scriptSig covers that scriptSig.
 - UTXO existence: $\text{SighashScriptCode}(tx, i, us)$ requires $tx.\text{inputs}[i].\text{prevout} \in us$ (UTXO must exist)
 - Codomain: $result \in \mathbb{S}$
 
 For transaction $tx$, input index $i$, and UTXO set $us$:
 
-$$\text{SighashScriptCode}(tx, i, us) = \begin{cases}
-\text{RedeemScript}(tx, i) & \text{if } \text{IsP2SH}(us(tx.\text{inputs}[i].\text{prevout}).\text{scriptPubkey}) \\
-us(tx.\text{inputs}[i].\text{prevout}).\text{scriptPubkey} & \text{otherwise}
-\end{cases}$$
+$$\text{SighashScriptCode}(tx, i, us) = \text{the script being run, from after the last executed OP\_CODESEPARATOR}$$
 
-Where $\text{RedeemScript}(tx, i)$ is the redeem script extracted from the stack after executing scriptSig for input $i$.
+A signature checked inside a scriptSig covers that scriptSig. Unexecuted conditional branches do not move the start.
 
 **FindAndDelete**: $\mathbb{S} \times \mathbb{S} \rightarrow \mathbb{S}$
 
@@ -449,8 +445,7 @@ Where $\text{RemoveOpcode}$ deletes bytes at OP_CODESEPARATOR **opcode positions
 (Extends the three-argument **SighashScriptCode** above with signature version `sv` and executing signature push `sig` for Find-and-delete semantics in `SigVersion::Base`.)
 
 **Properties** (Updated):
-- P2SH handling: $result = \text{RedeemScript}(tx, i) \iff \text{IsP2SH}(us(tx.\text{inputs}[i].\text{prevout}).\text{scriptPubkey})$ (P2SH uses redeem script)
-- Non-P2SH handling: $result = us(tx.\text{inputs}[i].\text{prevout}).\text{scriptPubkey} \iff \neg \text{IsP2SH}(us(tx.\text{inputs}[i].\text{prevout}).\text{scriptPubkey})$ (non-P2SH uses scriptPubkey)
+- Executing subscript: the result is the script being run, from after the last executed $\text{OP\_CODESEPARATOR}$. A signature checked inside a scriptSig covers that scriptSig.
 - FindAndDelete application: $\text{SigVersion} = \text{Base} \land \text{IsSignatureOpcode}(opcode) \implies \text{SighashScriptCode}(tx, i, us, sv, sig) = \text{FindAndDelete}(\text{BaseScriptCode}(tx, i, us), \text{SerializePush}(sig))$
 **Note**: For SegWit signature versions (WitnessV0, Tapscript), FindAndDelete is not applied; script code is used as-is.
 - UTXO existence: $\text{SighashScriptCode}(tx, i, us, sv, sig)$ requires $tx.\text{inputs}[i].\text{prevout} \in us$ (UTXO must exist)
@@ -463,7 +458,7 @@ $$\text{SighashScriptCode}(tx, i, us, sv, sig) = \begin{cases}
 \end{cases}$$
 
 Where:
-- $result$ is the base script code (redeem script for P2SH, scriptPubkey otherwise)
+- $result$ is the script being run, from after the last executed $\text{OP\_CODESEPARATOR}$. A signature checked inside a scriptSig covers that scriptSig.
 - $result$ is the serialized push operation for signature $sig$
 - $result \iff op \in \{0x\text{ac}, 0x\text{ad}, 0x\text{ae}, 0x\text{af}\}$ (OP_CHECKSIG, OP_CHECKSIGVERIFY, OP_CHECKMULTISIG, OP_CHECKMULTISIGVERIFY)
 
@@ -483,9 +478,9 @@ The base type is the low five bits. For a byte, $byte \bmod 32 = byte \mathbin{\
 
 > Binding. Lean definition `sighashBase`. The consensus-set row `sighash_base` reads `SighashType::base_type`, `SighashType::is_all`, and the BIP143 preimage trailer.
 
-**Theorem 5.1.1** (P2SH Redeem Script Sighash): For P2SH transactions, the sighash must use the redeem script instead of the scriptPubKey.
+**Theorem 5.1.1** (Executing script code): The sighash uses the script being run, from after the last executed $\text{OP\_CODESEPARATOR}$. A signature checked inside a scriptSig covers that scriptSig.
 
-*Proof*: By construction, P2SH scriptPubKeys contain only a hash of the redeem script. The actual script logic is in the redeem script, which must be used for sighash calculation to ensure signatures validate correctly. This is proven by the requirement that $\text{SighashScriptCode}$ returns the redeem script for P2SH transactions.
+*Proof*: $\text{BaseScriptCode}$ is that subscript. $\text{SighashScriptCode}$ is the same subscript. Unexecuted conditional branches do not move the start.
 
 **Theorem 5.1.2** (Sighash byte 0x00): Sighash byte $0x00$ has ALL behavior at every height, and the preimage stores $0x00$.
 
@@ -510,11 +505,11 @@ For legacy sighash, the script code is the subscript of the currently executing 
 
 **Theorem 5.1.4** (CHECKMULTISIG Sighash Dispatch): OP_CHECKMULTISIG sighash depends on SigVersion.
 
-$$\forall sv = \text{WitnessV0}: \text{CHECKMULTISIG sighash} = \text{ComputeWitnessSignatureHash}(tx, i, witnessScript, amount, type)$$
+$$\forall sv = \text{WitnessV0}: \text{CHECKMULTISIG sighash} = \text{ComputeWitnessSignatureHash}(tx, i, \text{suffix}, amount, type)$$
 
 $$\forall sv = \text{Base}: \text{CHECKMULTISIG removes all signature pushes from BaseScriptCode before any sighash computation, then applies SerializeScriptCode and CalculateSighash}$$
 
-*Proof*: Witness sighash ([§11.1.9](#1119-bip143-witness-sighash-computewitnesssignaturehash)) does not apply FindAndDelete. Legacy CHECKMULTISIG removes each signature push from scriptCode before computing any input's sighash. WitnessV0 CHECKMULTISIG uses the witness script as scriptCode ([§11.1.9.1](#11191-derivewitnessscriptcode-bip143-scriptcode)).
+*Proof*: Witness sighash ([§11.1.9](#1119-bip143-witness-sighash-computewitnesssignaturehash)) does not apply FindAndDelete. Legacy CHECKMULTISIG removes each signature push from scriptCode before computing any input's sighash. WitnessV0 CHECKMULTISIG uses the suffix after the last executed $\text{OP\_CODESEPARATOR}$ ([§11.1.9.1](#11191-derivewitnessscriptcode-bip143-scriptcode)). The suffix is the whole witness script only when none has executed.
 
 ### 5.2 Script Execution
 
@@ -643,7 +638,7 @@ Where $\text{IsPushOpcode}(op) \iff op \in \text{PushOpcode}$, and $\text{PushOp
 - OP_RESERVED: $op = 0x50$
 - OP_1 through OP_16: $0x51 \leq op \leq 0x60$
 
-In tapscript, an opcode is an immediate success when it occurs anywhere in the script, including an unexecuted branch, and it equals $0x50$ or $0x62$, or lies in $0x7e \leq op \leq 0x81$, $0x83 \leq op \leq 0x86$, $0x89 \leq op \leq 0x8a$, $0x8d \leq op \leq 0x8e$, $0x95 \leq op \leq 0x99$, or $0xbb \leq op \leq 0xfe$. $0xcc$ stays in that set until CSFS is active. The block mask does not set `DISCOURAGE_OP_SUCCESS`. In a legacy or witness-v0 script those bytes are disabled and fail.
+In tapscript, an opcode is an immediate success when it occurs anywhere in the script, including an unexecuted branch, and it equals $0x50$ or $0x62$, or lies in $0x7e \leq op \leq 0x81$, $0x83 \leq op \leq 0x86$, $0x89 \leq op \leq 0x8a$, $0x8d \leq op \leq 0x8e$, $0x95 \leq op \leq 0x99$, or $0xbb \leq op \leq 0xfe$. $0xcc$ stays in that set until CSFS is active. The block mask does not set `DISCOURAGE_OP_SUCCESS`. In a legacy or witness-v0 script, the fifteen disabled opcodes fail wherever they stand, and so do `OP_VERIF` and `OP_VERNOTIF`. Those fifteen are `OP_CAT` through `OP_RIGHT`, `OP_INVERT` through `OP_XOR`, `OP_2MUL`, `OP_2DIV`, `OP_MUL`, `OP_DIV`, `OP_MOD`, `OP_LSHIFT`, and `OP_RSHIFT`. `OP_RESERVED`, `OP_VER`, `OP_RESERVED1`, `OP_RESERVED2`, and the bytes $0xbb$ through $0xfe$ fail only when they run. `OP_VERIF` and `OP_VERNOTIF` are not in the success set.
 
 **Opcode table** (name, byte, minimum stack, operation word):
 
@@ -655,7 +650,7 @@ In tapscript, an opcode is an immediate success when it occurs anywhere in the s
 | OP_PUSHDATA2 | 0x4d | 0 | push |
 | OP_PUSHDATA4 | 0x4e | 0 | push |
 | OP_1NEGATE | 0x4f | 0 | pushneg |
-| OP_RESERVED | 0x50 | 0 | disabled |
+| OP_RESERVED | 0x50 | 0 | when-run |
 | OP_1 | 0x51 | 0 | pushn |
 | OP_TRUE | 0x51 | 0 | pushn |
 | OP_2 | 0x52 | 0 | pushn |
@@ -674,17 +669,17 @@ In tapscript, an opcode is an immediate success when it occurs anywhere in the s
 | OP_15 | 0x5f | 0 | pushn |
 | OP_16 | 0x60 | 0 | pushn |
 | OP_NOP | 0x61 | 0 | nop |
-| OP_VER | 0x62 | 0 | disabled |
+| OP_VER | 0x62 | 0 | when-run |
 | OP_IF | 0x63 | 1 | control |
 | OP_NOTIF | 0x64 | 1 | control |
 | OP_VERIF | 0x65 | 0 | disabled |
 | OP_VERNOTIF | 0x66 | 0 | disabled |
 | OP_ELSE | 0x67 | 0 | control |
-| OP_ENDIF | 0x68 | 1 | control |
+| OP_ENDIF | 0x68 | 0 | control |
 | OP_VERIFY | 0x69 | 1 | verify |
 | OP_RETURN | 0x6a | 0 | fail |
 | OP_TOALTSTACK | 0x6b | 1 | altstack |
-| OP_FROMALTSTACK | 0x6c | 1 | altstack |
+| OP_FROMALTSTACK | 0x6c | 0 | altstack |
 | OP_2DROP | 0x6d | 2 | drop |
 | OP_2DUP | 0x6e | 2 | 2dup |
 | OP_3DUP | 0x6f | 3 | 3dup |
@@ -713,8 +708,8 @@ In tapscript, an opcode is an immediate success when it occurs anywhere in the s
 | OP_XOR | 0x86 | 0 | disabled |
 | OP_EQUAL | 0x87 | 2 | equal |
 | OP_EQUALVERIFY | 0x88 | 2 | equalverify |
-| OP_RESERVED1 | 0x89 | 0 | disabled |
-| OP_RESERVED2 | 0x8a | 0 | disabled |
+| OP_RESERVED1 | 0x89 | 0 | when-run |
+| OP_RESERVED2 | 0x8a | 0 | when-run |
 | OP_1ADD | 0x8b | 1 | add1 |
 | OP_1SUB | 0x8c | 1 | sub1 |
 | OP_2MUL | 0x8d | 0 | disabled |
@@ -750,8 +745,8 @@ In tapscript, an opcode is an immediate success when it occurs anywhere in the s
 | OP_CODESEPARATOR | 0xab | 0 | nop |
 | OP_CHECKSIG | 0xac | 2 | checksig |
 | OP_CHECKSIGVERIFY | 0xad | 2 | checksig |
-| OP_CHECKMULTISIG | 0xae | 2 | checksig |
-| OP_CHECKMULTISIGVERIFY | 0xaf | 2 | checksig |
+| OP_CHECKMULTISIG | 0xae | 3 | checksig |
+| OP_CHECKMULTISIGVERIFY | 0xaf | 3 | checksig |
 | OP_NOP1 | 0xb0 | 0 | nop |
 | OP_CHECKLOCKTIMEVERIFY | 0xb1 | 1 | bip65 |
 | OP_NOP2 | 0xb1 | 0 | nop |
@@ -796,7 +791,7 @@ Signature operations (sigops) are counted to enforce the `MAX_BLOCK_SIGOPS_COST`
 **Properties**:
 - Non-negative: $result \geq 0$
 
-**Note**: Sigop count is bounded by script length ($result \leq |s|$) and is zero for empty scripts ($|s| = 0 \implies result = 0$).
+**Note**: Sigop count is zero for empty scripts ($|s| = 0 \implies result = 0$).
 
 For script $s$ and accurate flag $a$, walk opcodes. A push is one opcode: the bytes of its payload are skipped and are not counted. The previous opcode, not the previous byte, decides an accurate multisig count.
 
@@ -951,7 +946,7 @@ Where $i'$ is the new instruction pointer position after handling the conditiona
 
 **IsMinimalIfCondition**: $\mathbb{B}^* \rightarrow \{\text{true}, \text{false}\}$
 
-Returns true iff the byte string is a minimal encoding of a boolean (SegWit MINIMALIF rule): empty, or exactly 1 byte encoding a valid boolean or small number.
+Returns true iff the byte string is empty or exactly the byte `0x01`. A tapscript requires that of `OP_IF` and `OP_NOTIF` whether or not `MINIMALIF` is set. Witness v0 requires it when the flag is set.
 
 **Properties**:
 - Empty is minimal: $|bytes| = 0 \implies result = \text{true}$ (covered by **F_MinimalIfEmptyTrue**)
@@ -1085,7 +1080,7 @@ For block $b = (h, txs)$ with UTXO set $us$ at height $height$:
 | H04 — Timestamp within window | $h.\text{timestamp} \leq ctx.\text{network\_time} + \text{MAX\_FUTURE\_BLOCK\_TIME}$ | `validate_block_header` |
 | H05 — Timestamp after MTP | $h.\text{timestamp} > \text{MedianTimePast}(\text{recent headers})$ | `validate_block_header` |
 | H06 — Non-zero bits | $h.\text{bits} \neq 0$ | `validate_block_header` |
-| H07 — Proof of work | $h.\text{bits} = \text{NextRequiredBits}$, and $\text{SHA256}(\text{SHA256}(\text{serialize}(h))) \leq \text{ExpandTarget}(h.\text{bits})$. The compact target is not negative or zero | `next_required_bits`, `check_proof_of_work` (§7.1, §7.2) |
+| H07 — Proof of work | $h.\text{bits} = \text{NextRequiredBits}$, and $\text{SHA256}(\text{SHA256}(\text{serialize}(h))) \leq \text{ExpandTarget}(h.\text{bits})$. The compact target is not negative, zero, or an overflow. The chain limit is that bits comparison. `check_proof_of_work` does not repeat it | `next_required_bits`, `check_proof_of_work` (§7.1, §7.2) |
 | H08 — Parent hash | $h.\text{prev\_block\_hash} = \text{BlockHeaderHash}(\text{parent})$ | `ValidatePrevBlockHash` (§5.3.1); node calls before connect |
 
 **BlockHeaderHash**: $\mathcal{H} \rightarrow \mathbb{H}$
@@ -1155,8 +1150,10 @@ $$\text{ApplyTransaction}(tx, us, h) = \text{ApplyTransactionWithId}(tx, \text{C
 
 **Property (overlay equivalence)**: For all $tx, us$, `apply_transaction_to_overlay` on the UTXO overlay layer produces the same final UTXO set as **ApplyTransaction**($tx, us$).
 
+**CheckFinalTx**($tx$, height, time) is true when the lock time is zero, or is below the block's height or time according to $\text{LocktimeType}$, or every input's sequence is `0xffffffff`. From height 419,328 the time is the median time past. Below that height the time is the block's own time.
+
 $$\text{ConnectBlock}(b = (h, txs), us, \text{height}) = \begin{cases}
-(\text{invalid}, us) & \text{if } \exists tx \in txs : \neg\text{CheckFinalTx}(tx, \text{height}) \\
+(\text{invalid}, us) & \text{if } \exists tx \in txs : \neg\text{CheckFinalTx}(tx, \text{height}, \text{time}) \\
 (\text{invalid}, us) & \text{if } \neg\text{ValidBlockHeader}(h) \\
 (\text{invalid}, us) & \text{if } \exists tx \in txs : \text{CheckTransaction}(tx) \neq \text{valid} \\
 (\text{invalid}, us) & \text{if } \exists tx \in txs : \text{CheckTxInputs}(tx, us, \text{height}) = (\text{invalid}, \cdot) \\
@@ -1207,14 +1204,14 @@ flowchart TD
 **Note**: Undo entries match inputs: $result = (us', ul) \implies |ul| = |tx.inputs|$. Coinbase has no undo entries: $\text{IsCoinbase}(tx) \implies ul = \emptyset$.
 - UTXO consistency: $result = (us', ul) \implies$ UTXO set $us'$ reflects transaction $tx$ applied to $us$
 - Spent inputs removed: $result = (us', ul) \land \neg \text{IsCoinbase}(tx) \implies \forall i \in tx.inputs : i.prevout \notin us'$ (spent inputs removed)
-- Outputs added: $result = (us', ul) \implies \forall i \in [0, |tx.outputs|) : (tx.id, i) \in us'$ (all outputs added)
-- UTXO set size: $result = (us', ul) \land \neg \text{IsCoinbase}(tx) \implies |us'| = |us| - |tx.inputs| + |tx.outputs|$
-- Coinbase UTXO set size: $result = (us', ul) \land \text{IsCoinbase}(tx) \implies |us'| = |us| + |tx.outputs|$
+- Outputs that join: an output joins the set unless its script begins with `OP_RETURN` or is longer than 10,000 bytes.
+- UTXO set size: $result = (us', ul) \land \neg \text{IsCoinbase}(tx) \implies |us'| = |us| - |tx.inputs| + |\{outputs that join\}|$
+- Coinbase UTXO set size: $result = (us', ul) \land \text{IsCoinbase}(tx) \implies |us'| = |us| + |\{outputs that join\}|$
 - Idempotency with undo: $result = (us', ul) \implies \text{ApplyUndo}(us', ul) = us$ where $ul$ is undo log from ConnectBlock
 
 $$\text{ApplyTransaction}(tx, us, h) = \begin{cases}
-us \cup \{(tx.\text{id}, i) \mapsto tx.\text{outputs}[i] : i \in [0, |tx.\text{outputs}|)\} & \text{if } \text{IsCoinbase}(tx) \\
-(us \setminus \{i.\text{prevout} : i \in tx.\text{inputs}\}) \cup \{(tx.\text{id}, i) \mapsto tx.\text{outputs}[i] : i \in [0, |tx.\text{outputs}|)\} & \text{otherwise}
+us \cup \{(tx.\text{id}, i) \mapsto tx.\text{outputs}[i] : \text{output } i \text{ joins}\} & \text{if } \text{IsCoinbase}(tx) \\
+(us \setminus \{i.\text{prevout} : i \in tx.\text{inputs}\}) \cup \{(tx.\text{id}, i) \mapsto tx.\text{outputs}[i] : \text{output } i \text{ joins}\} & \text{otherwise}
 \end{cases}$$
 
 ```mermaid
@@ -1235,9 +1232,9 @@ stateDiagram-v2
         Check_Type --> Coinbase_Transaction : isCoinbase(tx)
         Check_Type --> Regular_Transaction : !isCoinbase(tx)
         
-        Coinbase_Transaction --> Add_Outputs : us ∪ {new outputs}
+        Coinbase_Transaction --> Add_Outputs : outputs that join
         Regular_Transaction --> Remove_Inputs : us - {spent inputs}
-        Remove_Inputs --> Add_Outputs : us ∪ {new outputs}
+        Remove_Inputs --> Add_Outputs : outputs that join
         Add_Outputs --> [*]
     }
     
@@ -1247,7 +1244,7 @@ stateDiagram-v2
     note right of UTXO_Set
         UTXO Set maintains:
         - Unspent transaction outputs
-        - Value conservation
+        - Coin sum at most the issued subsidies (Theorem 8.1)
         - No double spending
     end note
 ```
@@ -1256,31 +1253,31 @@ stateDiagram-v2
 
 Implementation contract for **ConnectBlock** (`connect_block_inner` in `blvm-consensus`):
 
-1. CheckFinalTx for every transaction (a non-final transaction is invalid before later checks)
+1. CheckFinalTx($tx$, height, time) for every transaction (a non-final transaction is invalid before later checks)
 2. Header checks inside connect: H03–H06 (`validate_block_header`; H04 and H05 only with a time context), H01 and H02 (`check_bip90`), and H07 (`check_proof_of_work`, plus `next_required_bits` when ancestors are supplied). H08 runs before connect
 3. BIP checks (BIP30, BIP34, BIP54, …) gated by activation
-4. Transaction loop: CheckTransaction, CheckTxInputs, VerifyScript, sigop limit, and the consensus weight cap (weight above 4000000). Under production, VerifyScript is skipped below the assume-valid height when an assume-valid hash is set and chainwork meets the minimum. Signature-operation cost is still counted.
-5. CheckCoinbaseSubsidy (coinbase output ≤ subsidy + fees) and the witness commitment when a witness is present
-6. ApplyTransaction to UTXO set; optional VerifyUtxoSupply invariant (debug)
+4. Transaction loop: CheckTransaction, CheckTxInputs, VerifyScript, sigop limit, and the consensus weight cap (weight above 4000000). VerifyScript is skipped for an ancestor of the assumed-valid block, under the best header, with two weeks of work above it. Signature-operation cost is still counted. Before that loop, `enforce_relative_locks` calls `EvaluateSequenceLocks`.
+5. CheckCoinbaseSubsidy (coinbase output ≤ subsidy + fees) and the witness commitment when any input has a witness item, including one empty item
+6. ApplyTransaction to UTXO set; optional debug check of Theorem 8.1 (not a rejection)
 
 ### 5.4 BIP Validation Rules
 
 This section states the checks named for these proposals. Mainnet consensus uses BIP30, BIP34, BIP66, BIP65, BIP90, and BIP147 as each subsection states. BIP54 is the same kind of check and stays inactive until its activation height is set. BIP119 and BIP348 are specified here and are not consensus-active. Sequence locks (BIP68) are [§5.5](#55-sequence-locks-bip68). Subsection order is not activation order.
 
-#### 5.4.1 BIP30: Duplicate Coinbase Prevention
+#### 5.4.1 BIP30: Duplicate transaction ids
 
 **BIP30Check**: $\mathcal{B} \times \mathcal{US} \times \mathbb{N} \times \text{Network} \rightarrow \{\text{valid}, \text{invalid}\}$
 
 **Properties**:
 - Boolean result: $result \in \{\text{true}, \text{false}\}$
 
-**Note**: A block is invalid when its coinbase transaction id already has an unspent output. Two mainnet blocks are exempt, and only when the block hash is the one listed below. There is no height at which the check turns off.
+**Note**: A block is invalid when any of its transaction ids already has an unspent output. Two mainnet blocks are exempt, and only when the block hash is the one listed below. There is no height at which the check turns off.
 
 For block $b$ with UTXO set $us$, height $h$, and block hash $id$:
 
 $$\text{BIP30Check}(b, us, h, id) = \begin{cases}
 \text{valid} & \text{if } (h, id) \in \text{BIP30Repeat} \\
-\text{invalid} & \text{if } \exists tx \in txs : \text{IsCoinbase}(tx) \land \text{txid}(tx) \in \text{CoinbaseTxids}(us) \\
+\text{invalid} & \text{if } \exists tx \in txs : \text{txid}(tx) \text{ still has an unspent output in } us \\
 \text{valid} & \text{otherwise}
 \end{cases}$$
 
@@ -1293,9 +1290,9 @@ $\text{BIP30Repeat}$ contains exactly two mainnet blocks:
 
 Testnet, regtest, and signet have an empty exception set. A different block at either height is not exempt.
 
-**Theorem 5.4.1** (BIP30 Uniqueness): Except for those two blocks, a coinbase whose transaction id still has an unspent output is not a valid block.
+**Theorem 5.4.1** (BIP30 Uniqueness): Except for those two blocks, a transaction whose id still has an unspent output is not a valid block.
 
-*Proof*: If $\text{txid}(tx) \in \text{CoinbaseTxids}(us)$ and $(h, id) \notin \text{BIP30Repeat}$, then $\text{BIP30Check} = \text{invalid}$.
+*Proof*: If $\text{txid}(tx)$ still has an unspent output in $us$ and $(h, id) \notin \text{BIP30Repeat}$, then $\text{BIP30Check} = \text{invalid}$.
 
 After the height-in-coinbase rule, a chain whose block at that activation has the known hash cannot create a new duplicate until a pre-activation coinbase carries an indicated height of 1,983,702 or greater. The check is mandatory again from that height. Skipping the lookup is allowed only inside that window, and only on that chain.
 
@@ -1410,9 +1407,9 @@ Let $n = |sig|$. $\text{IsStrictDER}(sig)$ holds only when all of the following 
 
 $$\forall sig \in \mathbb{S}, h \geq H_{66} : \text{BIP66Check}(sig, h) = \text{valid} \implies \text{IsStrictDER}(sig)$$
 
-**Theorem 5.4.3** (BIP66 Strict DER Enforcement): BIP66 ensures all signatures after activation height are strictly DER-encoded.
+**Theorem 5.4.3** (BIP66 Strict DER Enforcement): A signature that is checked against a key after activation height is strictly DER-encoded. `OP_CHECKMULTISIG` does not look at a signature it never reaches.
 
-*Proof*: For any signature $sig$ at height $h \geq H_{66}$, if $\neg \text{IsStrictDER}(sig)$, then $\text{BIP66Check}(sig, h) = \text{invalid}$, causing script validation to fail. This ensures that all signatures after activation conform to strict DER encoding, preventing signature malleability.
+*Proof*: For a signature that is checked against a key at height $h \geq H_{66}$, if $\neg \text{IsStrictDER}(sig)$, then $\text{BIP66Check}(sig, h) = \text{invalid}$ and the script fails. A signature the check never reaches is not part of that rule.
 
 **Formula** (**F_BIP66ActivationBelow**):
 $$result == 1$$
@@ -1463,7 +1460,7 @@ Where:
 
 **Mathematical Property**: BIP90 enforces minimum block versions:
 
-$$\forall h = (version, \ldots) \in \mathcal{H}, height \in \mathbb{N} : \text{BIP90Check}(h, height) = \text{valid} \implies version \geq \text{MinVersion}(height)$$
+When BIP34, BIP66, or BIP65 is active, a valid header's version is at least the number in $\text{MinVersion}(height)$. Below BIP34 that function does not require a version.
 
 Where $\text{MinVersion}(height)$ is the minimum required block version at height $height$:
 
@@ -1471,8 +1468,10 @@ $$\text{MinVersion}(height) = \begin{cases}
 4 & \text{if } height \geq H_{65} \\
 3 & \text{if } height \geq H_{66} \\
 2 & \text{if } height \geq H_{34} \\
-1 & \text{otherwise}
+\text{none} & \text{otherwise}
 \end{cases}$$
+
+Below BIP34 there is no version floor. Version 0 is valid.
 
 **Theorem 5.4.4** (BIP90 Version Enforcement): BIP90 ensures blocks use appropriate versions based on activation heights.
 
@@ -1520,7 +1519,7 @@ $$\text{DecodeCScriptNum}(bytes) = \begin{cases}
 
 Where $\text{DecodeLittleEndian}(bytes)$ decodes bytes as a minimal little-endian signed integer.
 
-**OP_CHECKMULTISIG Stack Consumption**: OP_CHECKMULTISIG consumes $m + n + 2$ stack elements where:
+**OP_CHECKMULTISIG Stack Consumption**: OP_CHECKMULTISIG consumes $m + n + 3$ stack elements where:
 1. $m$ signatures
 2. $n$ public keys
 3. $n = \text{DecodeCScriptNum}(stack[|stack|-1])$ (public key count, the top item, decoded via CScriptNum)
@@ -1530,9 +1529,9 @@ Where $\text{DecodeLittleEndian}(bytes)$ decodes bytes as a minimal little-endia
 **Properties**:
 - CScriptNum decoding: $m = \text{DecodeCScriptNum}(m_{bytes})$ and $n = \text{DecodeCScriptNum}(n_{bytes})$ where $m_{bytes}$ and $n_{bytes}$ are the byte strings on the stack
 - Empty array handling: $|m_{bytes}| = 0 \implies m = 0$ (empty array decodes to 0)
-- Minimal encoding: $m_{bytes}$ and $n_{bytes}$ must be minimally encoded (no leading zeros except for sign)
+- Minimal encoding of $m_{bytes}$ and $n_{bytes}$ is `MINIMALDATA`. The block mask does not set that flag.
 
-**Theorem 5.4.5** (BIP147 NULLDUMMY Enforcement): When `SCRIPT_VERIFY_NULLDUMMY` is set, the extra stack element under the `OP_CHECKMULTISIG` signatures is zero-length.
+**Theorem 5.4.5** (BIP147 NULLDUMMY Enforcement): When `SCRIPT_VERIFY_NULLDUMMY` is set, the extra stack element under the `OP_CHECKMULTISIG` or `OP_CHECKMULTISIGVERIFY` signatures is zero-length. The opcode is the same check.
 
 *Proof*: The interpreter pops $n$, the $n$ keys, $m$, and the $m$ signatures, then requires the next element to be empty. The flag is off before BIP147, so a non-empty dummy passes. The same check applies to a redeem script and a witness script.
 
@@ -1701,7 +1700,7 @@ Where $\text{LocktimeType}(x) = \begin{cases} \text{BlockHeight} & x < 5\times10
 
 **OP_CHECKLOCKTIMEVERIFY (opcode 0xb1)**:
 - **Stack Input**: $[lt]$ where $lt$ is a locktime value (encoded as minimal byte string)
-- **Stack Output**: Nothing (opcode fails if locktime check doesn't pass)
+- **Stack Output**: The operand stays.
 - **Validation**: $\text{BIP65Check}(tx, i, \text{DecodeLocktime}(lt), h) = \text{valid}$
 
 **Locktime Type Determination**: 
@@ -2134,12 +2133,12 @@ When a minimum block height constraint is active ($\text{min\_height} \geq 0$) a
 **Formula** (**F_EvalSeqLocksTimeNotMet**):
 $$result = 0$$
 
-When a minimum timestamp constraint is active ($\text{min\_time} \geq 0$) and the current block time does not exceed it ($\text{time} \leq \text{min\_time}$), EvaluateSequenceLocks returns false (time locks not satisfied). The time guard `time > min_time` is false, short-circuiting the conjunction to false. Symmetric to F_EvalSeqLocksHeightNotMet.
+When a minimum timestamp constraint is active ($\text{min\_time} \geq 0$) and the median time of the blocks before the block being judged does not exceed it ($\text{time} \leq \text{min\_time}$), EvaluateSequenceLocks returns false (time locks not satisfied). The time guard `time > min_time` is false, short-circuiting the conjunction to false. Symmetric to F_EvalSeqLocksHeightNotMet. The parameter $\text{time}$ is that median.
 
 **Formula** (**F_EvalSeqLocksTimeMet**):
 $$result == true$$
 
-When a minimum timestamp constraint is active ($\text{min\_time} \geq 0$) and the block time strictly exceeds it ($\text{time} > \text{min\_time}$), and there is no height constraint ($\text{min\_height} < 0$), EvaluateSequenceLocks returns true (time locks satisfied). Symmetric to F_EvalSeqLocksHeightMet.
+When a minimum timestamp constraint is active ($\text{min\_time} \geq 0$) and the median time of the blocks before the block being judged strictly exceeds it ($\text{time} > \text{min\_time}$), and there is no height constraint ($\text{min\_height} < 0$), EvaluateSequenceLocks returns true (time locks satisfied). Symmetric to F_EvalSeqLocksHeightMet. The parameter $\text{time}$ is that median.
 
 **Formula** (**F_EvalSeqLocksBothMet**):
 $$result == true$$
@@ -2224,7 +2223,7 @@ Where:
     - $locktime\_value = \text{ExtractSequenceLocktimeValue}(i.\text{sequence})$
     - $locktime\_seconds = locktime\_value \times 512 = locktime\_value \ll 9$
     - $coin\_time = \text{GetMedianTimePast}(H_i)$ where $H_i$ is the last-up-to-11
-      headers ending at the block that confirmed input $i$ (height $ph[i]$)
+      headers ending at the block before the one that confirmed input $i$ (height $ph[i] - 1$)
     - $required\_time = coin\_time + locktime\_seconds - 1$
     - $\text{min\_time} = \max(\text{min\_time}, required\_time)$
   - Else (block-based):
@@ -2266,7 +2265,7 @@ Where $\text{LocktimeSatisfied}$ checks if the relative locktime constraint is m
 
 *Proof*: $\text{EvaluateSequenceLocks}$ is the case analysis of disabled / height / time guards. This is proven by blvm-spec-lock formal verification of **F_EvalSeqLocksDisabled**, **F_EvalSeqLocksHeightNotMet**, **F_EvalSeqLocksHeightMet**, **F_EvalSeqLocksTimeNotMet**, **F_EvalSeqLocksTimeMet**, and **F_EvalSeqLocksBothMet**.
 
-**OP_CHECKSEQUENCEVERIFY** (opcode `0xb2`), when the CSV flag is set, reads the same 5-byte signed script number as CLTV. If bit 31 of that non-negative value is set, the opcode succeeds on every transaction version and does not compare input sequences. Otherwise the transaction version is the unsigned 32-bit wire word and must be at least 2. Wire `0xffffffff` and wire `0x80000000` enable CSV. A version below 2 fails the opcode.
+**OP_CHECKSEQUENCEVERIFY** (opcode `0xb2`), when the CSV flag is set, reads the same 5-byte signed script number as CLTV. If bit 31 of that non-negative value is set, the opcode succeeds on every transaction version and does not compare input sequences. Otherwise the transaction version is the unsigned 32-bit wire word and must be at least 2. Wire `0xffffffff` and wire `0x80000000` enable CSV. A version below 2 fails the opcode. When that bit is clear and the version is at least 2, the opcode fails when bit 31 of the input's own sequence is set, when the operand and the sequence are not the same kind, and when the operand's value is above the sequence's value.
 
 **Formula** (**F_CsvVersionBelowTwoFails**):
 $$result == false$$
@@ -2666,16 +2665,16 @@ This is the lockable integer claim. It does not lock a real-valued fixed point.
 
 **Formula** (**F_NextWorkClamped**):
 
-$$result > 0 \land result \leq 486604799$$
+$$result \leq 486604799$$
 
 $\text{GetNextWorkRequired}$ clamps compact bits to
-$\text{MAX\_TARGET} = \text{0x1d00ffff} = 486604799$ and rejects $0$.
+$\text{MAX\_TARGET} = \text{0x1d00ffff} = 486604799$. It does not reject $0$.
 
 > Lock. `_verify_f_next_work_clamped`.
 
 **CompressTarget**: $\mathbb{U}_{256} \rightarrow \mathbb{N}$
 
-Inverse of **ExpandTarget**: encodes a full 256-bit PoW target as a compact `bits` word. For valid targets, $\text{ExpandTarget}(\text{CompressTarget}(T)) \leq T$ with significant bits preserved (round-trip property).
+Encodes a full 256-bit PoW target as a compact `bits` word. Write-then-read keeps the three bytes. Read-then-write need not. For valid targets, $\text{ExpandTarget}(\text{CompressTarget}(T)) \leq T$ with significant bits preserved (round-trip property).
 
 **GetNextWorkRequired**: $\mathcal{H} \times \mathcal{H}^* \times \text{Network} \rightarrow \mathbb{N}$
 
@@ -2729,9 +2728,7 @@ The 600-second check applies on a difficulty-period boundary. Off that boundary 
 > Lock. `_verify_f_bip94_timewarp_off_boundary`.
 
 **Formula** (**F_OffBoundaryParentBits**):
-$$result == parent_bits$$
-
-Off a difficulty boundary the required compact bits are the parent header's bits.
+Off a difficulty boundary, testnet, testnet4, and regtest use the proof-of-work limit when the header timestamp is more than two target spacings after the parent, and otherwise walk back over minimum-difficulty headers to the last non-limit bits in the period. At a retarget the allowance does not apply. A network that does not allow the limit keeps the parent bits.
 
 > Lock. `_verify_f_off_boundary_parent_bits`.
 
@@ -2787,9 +2784,9 @@ flowchart TD
 **Theorem 7.1.2** (Difficulty Adjustment Bounds Enforcement): Difficulty adjustment respects maximum and minimum bounds:
 
 $$\forall h \in \mathcal{H}, prev \in \mathcal{H}^*, n \in \text{Network}:$$
-$$\text{GetNextWorkRequired}(h, prev, n) \leq \text{MAX\_TARGET} \land \text{GetNextWorkRequired}(h, prev, n) > 0$$
+$$\text{GetNextWorkRequired}(h, prev, n) \leq \text{MAX\_TARGET}$$
 
-*Proof*: The algorithm clamps compact bits to $\text{MAX\_TARGET}$ and rejects $0$. This is proven by blvm-spec-lock formal verification of **F_NextWorkClamped**.
+*Proof*: The algorithm clamps compact bits to $\text{MAX\_TARGET}$. It does not reject $0$. This is proven by blvm-spec-lock formal verification of **F_NextWorkClamped**.
 
 **Theorem 7.1.3** (Halving-Difficulty Grand Cycle). The halving interval $H$ and
 the difficulty adjustment interval $D$ are commensurable with ratio $H/D = 625/6$.
@@ -2864,12 +2861,12 @@ $T_{\text{block}} = 600$.
 
 $$\text{CheckProofOfWork}(h) = \text{SHA256}(\text{SHA256}(h)) \leq \text{ExpandTarget}(h.bits)$$
 
-Where [SHA256](https://en.wikipedia.org/wiki/SHA-2) is the [Secure Hash Algorithm](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf) and $\text{ExpandTarget}$ converts the compact difficulty representation to a full 256-bit target. A compact word with the sign bit `0x00800000` set, or a target that expands to zero, is not proof of work.
+Where [SHA256](https://en.wikipedia.org/wiki/SHA-2) is the [Secure Hash Algorithm](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf) and $\text{ExpandTarget}$ converts the compact difficulty representation to a full 256-bit target. A compact word with the sign bit `0x00800000` set, a target that expands to zero, or an overflow is not proof of work. The chain limit is the comparison with the bits required. This check does not repeat that limit.
 
 **Properties**:
 - Boolean result: $result \in \{\text{true}, \text{false}\}$
 
-**Note**: PoW correctness: $result = \text{true} \iff \text{SHA256}(\text{SHA256}(h)) \leq \text{ExpandTarget}(h.bits)$, the compact sign bit is clear, and the expanded target is not zero.
+**Note**: PoW correctness: $result = \text{true} \iff \text{SHA256}(\text{SHA256}(h)) \leq \text{ExpandTarget}(h.bits)$, the compact sign bit is clear, the expanded target is not zero, and the compact word does not overflow. The chain limit is the comparison with the bits required. This check does not repeat that limit.
 
 **Formula** (**F_ProofNegativeCompactRejected**):
 $$result == false$$
@@ -2892,27 +2889,25 @@ A header hash equal to a positive expanded target meets the proof-of-work check.
 **Conservation of Value**: For any valid transaction $tx$:
 $$\sum_{i \in tx.inputs} us(i.prevout).value \geq \sum_{o \in tx.outputs} o.value$$
 
-**Theorem 8.1** (UTXO Set Invariant): The UTXO set maintains the invariant that the sum of all UTXO values equals the total money supply.
+**Theorem 8.1** (Coins and issued supply): At height $h$ the sum of coin values is at most $\text{TotalSupply}(h)$. On the main chain it is less. The genesis coinbase is not a coin. Two later coinbases overwrote earlier ones of the same id. A coinbase may claim less than the subsidy plus fees (`BLK-006`). An output that can never be spent is not a coin.
 
 **VerifyUtxoSupply**: $\mathcal{US} \times \mathbb{N} \rightarrow \{\text{true}, \text{false}\}$
 
-$$\text{VerifyUtxoSupply}(us, h) = \text{true} \iff \sum_{utxo \in us} utxo.\text{value} = \text{TotalSupply}(h)$$
+$$\text{VerifyUtxoSupply}(us, h) = \text{true} \iff \text{TotalSupply}(h) \in [0, \text{MAX\_MONEY}] \land (\forall utxo \in us:\ utxo.\text{value} \in [0, \text{MAX\_MONEY}]) \land \sum_{utxo \in us} utxo.\text{value} \leq \text{TotalSupply}(h)$$
 
-*Proof*: Let $US_h$ be the UTXO set at height $h$. We prove by induction:
+The sum uses a checked addition. Overflow is false. This is a debug check. It does not reject a block.
 
-**Base case**: At height 0 (genesis block), the UTXO set contains only the coinbase output, so the invariant holds.
+*Proof*: The equality with $\text{TotalSupply}(h)$ is not the claim.
 
-**Inductive step**: Assume the invariant holds at height $h-1$. For block $b$ at height $h$:
+**Base case**: At height 0 the genesis coinbase is not a coin, so the sum of coins is not $\text{TotalSupply}(0)$.
 
-1. **Non-coinbase transactions**: Each transaction $tx$ satisfies:
-   $$\sum_{i \in tx.inputs} us(i.prevout).value = \sum_{o \in tx.outputs} o.value + \text{fee}(tx)$$
+**Inductive step**: Assume the sum of coins at height $h-1$ is at most $\text{TotalSupply}(h-1)$.
 
-2. **Coinbase transaction**: Only adds value (block subsidy + fees) without spending any inputs.
+1. **Non-coinbase transactions**: The fee is the difference between the inputs and the outputs. That difference was already in the set. It is not a new issue of supply.
 
-3. **UTXO set update**: 
-   $$\sum_{utxo \in US_h} utxo.value = \sum_{utxo \in US_{h-1}} utxo.value + \text{GetBlockSubsidy}(h) + \sum_{tx \in b.transactions} \text{fee}(tx)$$
+2. **Coinbase transaction**: The coinbase adds at most the subsidy plus those fees (`BLK-006`). The fees were already in the previous sum, so the net addition is at most $\text{GetBlockSubsidy}(h)$.
 
-Therefore, the total UTXO value increases by exactly the block subsidy plus fees, maintaining the invariant.
+The main chain is short of $\text{TotalSupply}(h)$ for the four reasons in the theorem. The fees are not added a second time.
 
 **Supply Limit** (Theorem 6.2.2): For any height $h$:
 $$\text{TotalSupply}(h) \leq \text{MAX\_MONEY} = 21 \times 10^6 \times C$$
@@ -2996,17 +2991,16 @@ Where [secp256k1](https://en.bitcoin.it/wiki/Secp256k1) is the [elliptic curve](
 
 *Proof*: This follows directly from the security of [ECDSA](https://tools.ietf.org/html/rfc6979) with [secp256k1](https://www.secg.org/sec2-v2.pdf). Any successful signature forgery would imply a solution to the discrete logarithm problem in the secp256k1 group, which is believed to be computationally infeasible.
 
-**Script Security**: For script $s$ and flags $f$:
-$$\text{ScriptSecure}(s, f) = |s| \leq L_{script} \land \text{OpCount}(s) \leq L_{ops}$$
+**Script Security**: For a Base or WitnessV0 script $s$ and flags $f$, $\text{ScriptSecure}(s, f) = |s| \leq L_{script} \land \text{OpCount}(s) \leq L_{ops}$. A Tapscript is held to neither limit.
 
 **Theorem 8.4** (Script Execution Bounds): Script execution is bounded in time and space.
 
 *Proof*: From the script limits:
-- Maximum script size: $L_{script} = 10,000$ bytes
-- Maximum operations: $L_{ops} = 201$
+- Maximum script size: $L_{script} = 10,000$ bytes for Base and WitnessV0. A Tapscript is not held to this limit.
+- Maximum operations: $L_{ops} = 201$ for Base and WitnessV0. A Tapscript is not held to this cap.
 - Maximum combined stack and altstack size: $L_{stack} = 1,000$ (where $|stack| + |altstack| \leq L_{stack}$)
 
-Since each operation takes constant time and the combined stack and altstack size is bounded, script execution is [$O(L_{ops}) = O(1)$](https://en.wikipedia.org/wiki/Big_O_notation) in the worst case.
+For Base and WitnessV0, each operation takes constant time and the combined stack and altstack size is bounded, so script execution is [$O(L_{ops}) = O(1)$](https://en.wikipedia.org/wiki/Big_O_notation) in the worst case.
 
 **Remark (Script Stack Amplification).** Theorem 8.4 establishes $O(L_{\text{ops}})$
 execution time. The constant factor concealed by this bound is non-trivial.
@@ -3283,7 +3277,7 @@ Further P2P lifecycle and dispatch details appear with [§10.3](./ARCHITECTURE.m
 
 **Witness Data**: $\mathcal{W} = \mathbb{S}^*$ (stack of witness elements)
 
-**Witness Merkle (BIP141)**: The commitment uses the **witness transaction id (wtxid)** merkle tree (not a hash of raw witness stacks). Let $\text{wtxid}(tx)$ be this 32-byte hash: the coinbase wtxid is $0^{32}$; for any other transaction, $\text{wtxid}(tx) = \text{txid}(tx)$ when the transaction has no witness data (legacy serialization), and $\text{wtxid}(tx) = \text{SHA256d}(\text{SerializeWithWitness}(tx))$ when it does.
+**Witness Merkle (BIP141)**: The commitment uses the **witness transaction id (wtxid)** merkle tree (not a hash of raw witness stacks). Let $\text{wtxid}(tx)$ be this 32-byte hash: the coinbase wtxid is $0^{32}$; for any other transaction, $\text{wtxid}(tx) = \text{txid}(tx)$ only when no input has a witness item at all, and $\text{wtxid}(tx) = \text{SHA256d}(\text{SerializeWithWitness}(tx))$ when any input has a witness item, including one empty item.
 
 $$\text{WitnessRoot} = \text{ComputeMerkleRoot}(\{\text{wtxid}(tx_i) : i \in [0, |block.transactions|)\})$$
 
@@ -3404,11 +3398,11 @@ Where 520 is the maximum length of a witness element this predicate accepts.
 **IsWitnessEmpty**: $\mathcal{W} \rightarrow \{\text{true}, \text{false}\}$
 
 **Properties**:
-- Empty definition: $result = \text{true} \iff (|w| = 0) \lor (\forall e \in w : |e| = 0)$
+- Empty definition: $result = \text{true} \iff |w| = 0$
 
 For witness $w$:
 
-$$\text{IsWitnessEmpty}(w) = (|w| = 0) \lor (\forall e \in w : |e| = 0)$$
+$$\text{IsWitnessEmpty}(w) = (|w| = 0)$$
 
 **Formula** (**F_WitnessEmptyByLength**):
 $$result == true$$
@@ -3421,6 +3415,8 @@ $$(len == 0) == result$$
 A witness stack is absent exactly when it has no items. One empty item is still present.
 
 > Lock. `_verify_f_witness_stack_null_by_length`.
+
+A witness item, including one empty item, on an input that does not spend a witness program fails that spend.
 
 #### 11.1.3 Witness Program Extraction
 
@@ -3477,7 +3473,7 @@ $$result == false$$
 
 When the witness program length is neither 20 nor 32 bytes, ValidateWitnessProgramLength returns false (invalid length).
 
-A witness program version byte is `OP_0` ($0$) or `OP_1` through `OP_16` ($81$ through $96$). `OP_1NEGATE` ($79$) and `OP_RESERVED` ($80$) are ordinary opcodes. Before Taproot activation, a native version-1 32-byte program is still a witness program: the script must be empty and the witness is ignored. After activation, Taproot rules apply to that program.
+A witness program version byte is `OP_0` ($0$) or `OP_1` through `OP_16` ($81$ through $96$). `OP_1NEGATE` ($79$) and `OP_RESERVED` ($80$) are ordinary opcodes. A native version-1 32-byte program is spent under the block script mask, including before height 709,632. That height is not the spending gate.
 
 **Formula** (**F_WitnessVersionRejected**):
 $$result == false$$
@@ -3528,7 +3524,7 @@ The program accepts exactly when those gates are open and the payload summary is
 **Definition** (BIP141 wtxid tree): For each transaction index $i$, define the leaf hash $L_i$:
 
 - $L_0 = 0^{32}$ (coinbase wtxid is fixed to zero).
-- For $i > 0$: let $w^{(i)}$ be the witness data for transaction $i$ (per-input stacks). If no witness element is non-empty, $L_i = \text{txid}(b.\text{transactions}[i])$ using **legacy** serialization (no witness). Otherwise $L_i = \text{SHA256d}(\text{SerializeWithWitness}(b.\text{transactions}[i], w^{(i)}))$.
+- For $i > 0$: let $w^{(i)}$ be the witness stacks for transaction $i$. The leaf is the txid, using **legacy** serialization, only when no input has a witness item at all. Otherwise $L_i = \text{SHA256d}(\text{SerializeWithWitness}(b.\text{transactions}[i], w^{(i)}))$. One empty item is still a witness item.
 
 $$\text{ComputeWitnessMerkleRoot}(b, w_1, \ldots, w_n) = \text{ComputeMerkleRoot}(\{L_0, L_1, \ldots, L_{|b.\text{transactions}|-1}\})$$
 
@@ -3550,13 +3546,13 @@ Let $n$ be the coinbase witness reserved value. It is present only when the coin
 
 Let $c = \text{SHA256d}(r \,\parallel\, n)$ (64-byte preimage) when $n$ is present. A valid witness commitment output stores $c$ (not $r$ alone).
 
-**OP_RETURN format** (BIP141): `OP_RETURN` `0x24` `0xaa21a9ed` $\parallel\, c$ (total push 36 bytes after opcode: 4-byte magic + 32-byte $c$).
+**OP_RETURN format** (BIP141): `OP_RETURN` `0x24` `0xaa21a9ed` $\parallel\, c$. The push is 36 bytes (4-byte magic + 32-byte $c$). That length is the push, not a maximum. Bytes after the 32-byte commitment still match.
 
-Consensus invokes $\text{ValidateWitnessCommitment}$ on the block’s coinbase ($b.\text{transactions}[0]$) after coinbase structure rules pass; the helper itself does not re-check $\text{IsCoinbase}$. With no commitment output the helper returns true. Block connection then rejects any non-empty witness stack. With a commitment output, the helper returns true only when $n$ is present and the last matching output stores $c$.
+Consensus invokes $\text{ValidateWitnessCommitment}$ on the block’s coinbase ($b.\text{transactions}[0]$) after coinbase structure rules pass; the helper itself does not re-check $\text{IsCoinbase}$. With no commitment output the helper returns true. Block connection then rejects a witness item, including one empty item. With a commitment output, the helper returns true only when $n$ is present and the last matching output stores $c$.
 
 The digest is `implied_hash(root, nonce)`. Both the witness root and the reserved nonce are inputs. The compression function stays uninterpreted, so two different preimages are not claimed to have different digests.
 
-Block connection accepts a missing commitment output only when no witness data is present. It accepts a commitment output only when the reserved item is 32 bytes and the stored word equals that digest.
+Block connection accepts a missing commitment output only when no input has a witness item. One empty item is still a witness item. It accepts a commitment output only when the reserved item is 32 bytes and the stored word equals that digest.
 
 **Formula** (**F_WitnessCommitmentShape**):
 $$result == ((has_commitment == 0 && any_witness == 0) || (has_commitment != 0 && reserved_len == 32 && stored == implied_hash(root, nonce)))$$
@@ -3598,7 +3594,7 @@ $$\text{ValidateSegWitBlock}(b, w_1, \ldots, w_n, W_{\text{max}}) = \begin{cases
 \text{invalid} & \text{otherwise}
 \end{cases}$$
 
-After SegWit activation, any non-empty witness stack requires a coinbase commitment output, and that output requires one 32-byte reserved value. Witness data before activation is rejected. With no witness data and no commitment output, [§11.1.5](#1115-witness-commitment-validation) returns true.
+After SegWit activation, a witness item on any input, including one empty item, requires a coinbase commitment output, and that output requires one 32-byte reserved value. Witness bytes before activation are rejected. With no witness item and no commitment output, [§11.1.5](#1115-witness-commitment-validation) returns true.
 
 #### 11.1.8 Nested SegWit (P2WSH-in-P2SH, P2WPKH-in-P2SH)
 
@@ -3624,7 +3620,7 @@ For P2WSH-in-P2SH:
 - **Witness**: Contains witness script as last element
 - **Validation**: Witness program is 32 bytes, witness script (last witness element) must hash to program
 
-**Nested SegWit Detection**: $\text{IsNestedSegWit}(redeem) = (redeem[0] = 0x00) \land ((redeem[1] = 0x14) \lor (redeem[1] = 0x20))$
+**Nested SegWit Detection**: $\text{IsNestedSegWit}(redeem) = (|redeem| = 2 + redeem[1]) \land (redeem[0] = 0x00) \land ((redeem[1] = 0x14) \lor (redeem[1] = 0x20))$. The script is 22 bytes when the second byte is $0x14$, and 34 bytes when it is $0x20$.
 
 **Theorem 11.1.2** (Nested SegWit SigVersion): P2WSH-in-P2SH and P2WPKH-in-P2SH witness validation uses $\text{SigVersion} = \text{WitnessV0}$ and BIP143 sighash. $\text{SCRIPT\_VERIFY\_WITNESS\_PUBKEYTYPE}$ ($0x8000$) is the policy rule that a v0 witness public key be compressed. It is not a block flag, and it does **not** select Tapscript semantics for nested SegWit v0 spends.
 
@@ -3644,7 +3640,7 @@ A P2SH redeem that is a witness program, but not a 20-byte or 32-byte version-0 
 
 > Lock. `_verify_f_p2sh_unknown_witness_succeeds`.
 
-**Activation**: Block 481,824 (mainnet) - Same as SegWit activation
+**Activation**: Witness data on the block, the witness commitment, and `NULLDUMMY` use block 481,824 (mainnet). Spending a witness program follows the block script mask.
 
 #### 11.1.9 BIP143 Witness Sighash (ComputeWitnessSignatureHash)
 
@@ -3653,7 +3649,7 @@ A P2SH redeem that is a witness program, but not a 20-byte or 32-byte version-0 
 Computes the signature hash for a SegWit v0 input (P2WPKH, P2WSH). The preimage below is the hash input. It omits $\text{scriptSig}$ and includes the amount of the spent output.
 
 **Preimage structure** (BIP 143 byte layout):
-$$\text{Preimage} = \text{nVersion}\_{32} \parallel \text{hashPrevouts}\_{256} \parallel \text{hashSequence}\_{256} \parallel \text{outpoint}\_{288} \parallel \text{scriptCode} \parallel \text{amount}\_{64} \parallel \text{nSequence}\_{32} \parallel \text{hashOutputs}\_{256} \parallel \text{nLockTime}\_{32} \parallel \text{sighashType}\_{32}$$
+$$\text{Preimage} = \text{nVersion}\_{32} \parallel \text{hashPrevouts}\_{256} \parallel \text{hashSequence}\_{256} \parallel \text{outpoint}\_{288} \parallel \text{varint}(|\text{scriptCode}|) \parallel \text{scriptCode} \parallel \text{amount}\_{64} \parallel \text{nSequence}\_{32} \parallel \text{hashOutputs}\_{256} \parallel \text{nLockTime}\_{32} \parallel \text{sighashType}\_{32}$$
 
 **Precomputed hashes**:
 - $\text{hashPrevouts} = \text{SHA256d}(\text{concat}(\text{prevout}_i : i \in \text{inputs}))$ (or $0^{256}$ if ANYONECANPAY)
@@ -3686,17 +3682,17 @@ Derives the $\text{scriptCode}$ argument of $\text{ComputeWitnessSignatureHash}$
 
 **P2WPKH** (native or nested in P2SH): witness program is `OP_0 PUSH_20 <20-byte-pubkey-hash>` (22 bytes). The scriptCode is the P2PKH expansion:
 
-$$\text{DeriveWitnessScriptCode}(program, \_) = \texttt{OP\_DUP OP\_HASH160} \parallel h_{20} \parallel \texttt{OP\_EQUALVERIFY OP\_CHECKSIG}$$
+$$\text{DeriveWitnessScriptCode}(program, \_) = \texttt{OP\_DUP OP\_HASH160} \parallel \texttt{0x14} \parallel h_{20} \parallel \texttt{OP\_EQUALVERIFY OP\_CHECKSIG}$$
 
 (25 bytes total; $h_{20}$ is the 20-byte pubkey hash from the program.)
 
 **P2WSH** (native or nested in P2SH): witness program is `OP_0 PUSH_32 <32-byte-hash>` (34 bytes). The derived script is the **witness script** (last element of the input witness stack). While that script executes, the preimage scriptCode is the suffix that starts after the last executed OP_CODESEPARATOR. If none has executed, the suffix is the whole witness script. An OP_CODESEPARATOR in an unexecuted branch does not move the suffix.
 
-$$\text{DeriveWitnessScriptCode}(program, witnessScript) = witnessScript$$
+$$\text{DeriveWitnessScriptCode}(program, witnessScript) = \text{the suffix of } witnessScript \text{ after the last executed OP\_CODESEPARATOR}$$
 
 **Properties**:
 - P2WPKH length: $|result| = 25$ when $|program| = 22$ and $program[0] = 0x00$, $program[1] = 0x14$
-- P2WSH: $result = witnessScript$ when $|program| = 34$ and $program[0] = 0x00$, $program[1] = 0x20$
+- P2WSH: $result$ is the suffix after the last executed $\text{OP\_CODESEPARATOR}$ when $|program| = 34$ and $program[0] = 0x00$, $program[1] = 0x20$. The suffix is the whole witness script only when none has executed.
 - Distinct from program: for P2WPKH, $|result| \neq |program|$ ($25 \neq 22$)
 
 **Theorem 11.1.3** (P2WPKH scriptCode): Using the raw 22-byte witness program as BIP143 scriptCode for P2WPKH is incorrect; implementations must expand to the P2PKH script above.
@@ -3741,7 +3737,7 @@ On regtest ($\text{network} = 2$), TaprootActivationHeight returns 0 (immediate 
 
 **ValidateTaprootWitnessStructure**: $\mathcal{W} \times \{\text{true}, \text{false}\} \rightarrow \{\text{true}, \text{false}\}$
 
-Checks that a Taproot spend's witness stack is well-formed: key-path spends require exactly one 64-byte Schnorr signature; script-path spends require at least a script and a control block.
+Checks that a Taproot spend's witness stack is well-formed: a key-path spend is one element of 64 or 65 bytes, and a 65-byte element must not end in `0x00`; a script-path spend requires at least a script and a control block.
 
 **Properties**:
 - Boolean result: $result \in \{\text{true}, \text{false}\}$
@@ -3784,7 +3780,7 @@ $$\text{IsTaprootOutput}(o) = \text{ValidateTaprootScript}(o.\text{scriptPubkey}
 
 **Theorem 11.2.1** (Taproot Empty ScriptSig): Taproot transactions require empty scriptSig for all inputs spending P2TR outputs.
 
-*Proof*: Taproot validation happens entirely through witness data (key path or script path). The scriptPubKey `OP_1 <32-byte-hash>` is not executable as a script, so scriptSig must be empty. If scriptSig is non-empty, validation fails before witness processing. Before activation the same output is a witness program whose witness is ignored.
+*Proof*: Taproot validation happens entirely through witness data (key path or script path). The scriptPubKey `OP_1 <32-byte-hash>` is not executable as a script, so scriptSig must be empty. If scriptSig is non-empty, validation fails before witness processing. The same output is spent under the block script mask. Height 709,632 is not that gate.
 
 **Formula** (**F_TaprootOutputScriptLengthInvalid**):
 $$result == false$$
@@ -3815,6 +3811,8 @@ For internal public key $pk$, output key $out$, and merkle root $root$:
 
 $$\text{ValidateTaprootKeyAggregation}(pk, out, root) = (out = pk + \text{ComputeTaprootTweak}(pk, root) \times G)$$
 
+The low bit of the control block's first byte is the output key's Y parity, and it is checked with this tweak. The rest of that byte is the leaf version.
+
 #### 11.2.3 Taproot Script Path
 
 **ValidateTaprootScriptPath**: $\mathbb{S} \times [\mathbb{H}]^* \times [0,1]^{256} \rightarrow \{\text{true}, \text{false}\}$
@@ -3830,7 +3828,7 @@ $$\text{ValidateTaprootScriptPath}(s, proof, root) = \begin{cases}
 \text{false} & \text{otherwise}
 \end{cases}$$
 
-where $v$ is the leaf version. Tapscript uses $v = \texttt{0xc0}$.
+where $v$ is the leaf version. Tapscript uses $v = \texttt{0xc0}$. A leaf version other than $\texttt{0xc0}$ passes once its place in the tree is shown, and its script is not run.
 
 **ComputeScriptMerkleRoot**: $\mathbb{S} \times [\mathbb{H}]^* \times \mathbb{N}_{8} \rightarrow \mathbb{H}$
 
@@ -3885,13 +3883,13 @@ $$\text{StripTaprootAnnex}(w) = \begin{cases}
 
 **ValidateTaprootWitnessStructure**: $\mathcal{W} \times \{\text{true}, \text{false}\} \rightarrow \{\text{true}, \text{false}\}$
 
-**Note**: Key path: $|w| = 1$ after annex strip; $|w[0]| \in \{64, 65\}$ (BIP340 Schnorr). If $|w[0]| = 65$, byte 64 must not be explicit `SIGHASH_DEFAULT` ($0x00$). Script path structure: $|w| \geq 2$ after annex strip; control block at $w[|w|-1]$ with $(|control| - 33) \bmod 32 = 0$.
+**Note**: Key path: $|w| = 1$ after annex strip; $|w[0]| \in \{64, 65\}$ (BIP340 Schnorr). If $|w[0]| = 65$, byte 64 must not be explicit `SIGHASH_DEFAULT` ($0x00$). Script path structure: $|w| \geq 2$ after annex strip; control block at $w[|w|-1]$ with $|control| \geq 33$, $|control| \leq 4129$ (at most 128 hashes), and $(|control| - 33) \bmod 32 = 0$.
 
 For witness $w$ and script path flag $is\_script$ (evaluated on annex-stripped stack):
 
 $$\text{ValidateTaprootWitnessStructure}(w, is\_script) = \begin{cases}
 |w| = 1 \land |w[0]| \in \{64, 65\} \land \neg(|w[0]| = 65 \land w[0][64] = 0) & \text{if } \neg is\_script \text{ (key path)} \\
-|w| \geq 2 \land |w[|w|-1]| \geq 33 \land (|w[|w|-1]| - 33) \bmod 32 = 0 & \text{if } is\_script \text{ (script path)}
+|w| \geq 2 \land 33 \leq |w[|w|-1]| \leq 4129 \land (|w[|w|-1]| - 33) \bmod 32 = 0 & \text{if } is\_script \text{ (script path)}
 \end{cases}$$
 
 #### 11.2.5 Taproot Transaction Validation
@@ -3917,7 +3915,7 @@ $$\text{ValidateTaprootTransaction}(tx, w) = \begin{cases}
 **Properties**:
 - Length: $|sig| \in \{64, 65\} \implies result \neq \bot$
 
-Parses a Taproot witness Schnorr signature element: 64 bytes → implicit `SIGHASH_DEFAULT` ($0x00$); 65 bytes → last byte is explicit sighash type (explicit $0x00$ suffix is invalid).
+Parses a Taproot witness Schnorr signature element: 64 bytes → implicit `SIGHASH_DEFAULT` ($0x00$), which is accepted; 65 bytes → the last byte is the explicit sighash type, and that byte is only $0x01$–$0x03$ or $0x81$–$0x83$. An explicit $0x00$ suffix is invalid.
 
 **ComputeTaprootSignatureHash**: $\mathcal{TX} \times \mathbb{N} \times \mathcal{US} \times \mathbb{N}_{32} \times \mathbb{H}^? \rightarrow \mathbb{H}$
 
@@ -3925,6 +3923,8 @@ Parses a Taproot witness Schnorr signature element: 64 bytes → implicit `SIGHA
 - Hash length: $result = h \implies |h| = 32$ (32-byte hash)
 - Tagged hash: $result$ is a $\text{TaggedHash}$ ([§11.2.2](#1122-taproot-key-operations)): $\text{SHA256}(\text{SHA256}(\text{tag}) \parallel \text{SHA256}(\text{tag}) \parallel \text{data})$
 - Annex: optional annex hash $h_a$ from $\text{StripTaprootAnnex}$; $\text{spend\_type} = (\text{ext\_flag} \ll 1) \lor \text{annex\_present}$ (key path: $0x00$ or $0x01$); append $h_a$ to SigMsg when present
+
+**SigMsg** (BIP 341) is the key-path message. It begins with the epoch byte $0x00$, then the hash type, the transaction version, and the lock time. Then the hashes of the outpoints, amounts, scripts, and sequences, and of the outputs, as the hash type selects them. Then the spend byte. Then the input index, or, under `ANYONECANPAY`, this input's outpoint, amount, script, and sequence. Then the annex hash when present. Then, under `SIGHASH_SINGLE`, the hash of the one output at this input's index. The epoch byte is written once.
 
 For transaction $tx$, input index $i$, UTXO set $us$, sighash type $type$, and optional annex hash $h_a$:
 
@@ -3957,9 +3957,7 @@ where:
 - $\text{codesep\_pos}_{32}$: 4-byte little-endian opcode index of the last executed OP_CODESEPARATOR, or `0xffffffff` if none has executed
 
 **Definition**:
-$$\text{SigMsgBase}(tx, i, us, type) = \text{version} \parallel \text{inputs} \parallel \text{outputs} \parallel \text{locktime} \parallel type \parallel i \parallel \text{value}_i \parallel \text{scriptPubKey}_i$$
-
-$$\text{ComputeTapscriptSignatureHash}(tx, i, us, s, v, \text{codesep}, type) = \text{TaggedHash}(\texttt{"TapSighash"}, 0x00 \parallel \text{SigMsgBase}(tx, i, us, type) \parallel ext)$$
+$$\text{ComputeTapscriptSignatureHash}(tx, i, us, s, v, \text{codesep}, type) = \text{TaggedHash}(\texttt{"TapSighash"}, \text{SigMsg}(tx, i, us, type) \parallel ext)$$
 
 where $ext = \text{TapLeafHash}(v, s) \parallel 0x00 \parallel \text{LE}_{32}(\text{codesep})$, and $\text{codesep} = \mathtt{0xffffffff}$ when no OP_CODESEPARATOR has executed.
 
@@ -3970,7 +3968,7 @@ where $ext = \text{TapLeafHash}(v, s) \parallel 0x00 \parallel \text{LE}_{32}(\t
 
 **Theorem 11.2.3** (Tapscript Sighash Uniqueness): For fixed transaction $tx$, input index $i$, UTXO data $us$, tapscript $s$, leaf version $v$, codesep position $\text{codesep}$, and sighash type $type$, $\text{ComputeTapscriptSignatureHash}(tx, i, us, s, v, \text{codesep}, type)$ is uniquely determined.
 
-*Proof*: SigMsgBase is deterministic from $(tx, i, us, type)$ when a hash is returned. TapLeafHash is deterministic. The extension $ext$ is concatenation of fixed-length fields. TaggedHash is a deterministic cryptographic hash, so each successful call produces one 32-byte hash. SIGHASH_SINGLE with no output at index $i$ is not one of those calls: it returns no hash, for both this function and $\text{ComputeTaprootSignatureHash}$.
+*Proof*: SigMsg is deterministic from $(tx, i, us, type)$ when a hash is returned. The three extension fields are appended after that message. They are not part of the key-path message. TapLeafHash is deterministic. TaggedHash is a deterministic cryptographic hash, so each successful call produces one 32-byte hash. SIGHASH_SINGLE with no output at index $i$ is not one of those calls: it returns no hash, for both this function and $\text{ComputeTaprootSignatureHash}$.
 
 **Formula** (**F_TapscriptSighashSingleMissingOutput**):
 $$result == false$$
@@ -3983,13 +3981,17 @@ When the output type is 3 and $input\_index \geq n\_outputs$, no tapscript signa
 
 **OP_CHECKSIGADD** (opcode 0xba): Tapscript-only opcode for signature aggregation.
 
-**Stack semantics**: Pops $(pk, n, sig)$ where $pk \in \mathbb{B}^{32}$, $n \in \mathbb{N}_{32}$, $sig \in \mathbb{B}^{64}$. An empty signature pushes $n$ and continues. A non-empty signature that fails verification aborts. A successful Schnorr check pushes $n+1$.
+**Stack semantics**: Pops the key, then the number, then the signature. An empty key fails. An empty signature pushes the number and does not fail. A 32-byte key checks a 64-byte signature, or a 65-byte signature whose last byte is the hash type. A key that is neither empty nor 32 bytes accepts a non-empty signature, and does not check it, when `SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_PUBKEYTYPE` is clear. The block mask does not set that flag. The number may be negative. It is a script number of at most 4 bytes.
 
 $$\text{OP\_CHECKSIGADD}(pk, n, sig) = \begin{cases}
-n+1 & \text{if } sig \neq \epsilon \land \text{VerifySchnorr}(pk, sig, \text{ComputeTapscriptSignatureHash}(\ldots)) = \text{true} \\
+\text{fail} & \text{if } pk = \epsilon \\
 n & \text{if } sig = \epsilon \\
+n+1 & \text{if } |pk| = 32 \land \text{VerifySchnorr}(pk, sig, \text{ComputeTapscriptSignatureHash}(\ldots)) = \text{true} \\
+n+1 & \text{if } |pk| \notin \{0, 32\} \land sig \neq \epsilon \land \neg \text{DISCOURAGE\_UPGRADABLE\_PUBKEYTYPE} \\
 \text{fail} & \text{otherwise}
 \end{cases}$$
+
+`OP_CHECKSIG` and `OP_CHECKSIGVERIFY` in a tapscript use the same key and signature rules and have no numeric argument. An empty signature is false. `OP_CHECKSIGVERIFY` fails when that check is false.
 
 **SigOp cost**: $\text{SigOpCount}(\texttt{0xba}) = 1$ (same as OP_CHECKSIG, OP_CHECKSIGVERIFY).
 
@@ -3999,7 +4001,7 @@ does 15 verifications (one CHECKSIG plus fourteen CHECKSIGADD, or fifteen
 CHECKSIGADD). OP_CHECKMULTISIG is a one-pass greedy walk: each key is consumed
 at most once, so worst-case checks are $O(m)$ in the key count, not a
 cartesian $n \times m$ (15-of-15 is at most 15 ECDSA checks, not 225).
-Tapscript disables CHECKMULTISIG; CHECKSIGADD is the $O(n)$ replacement.
+`OP_CHECKMULTISIG` fails when it runs in a tapscript; CHECKSIGADD is the $O(n)$ replacement.
 
 **CountTapscriptSigOps**: $\mathbb{S} \rightarrow \mathbb{N}$. This is the per-tapscript signature-opcode count during execution. It is **not** added to the legacy block $\text{GetTransactionSigOpCost}$ witness term ($\text{CountWitnessSigOps}$ is witness-v0-only for that cost; see [§5.2.2](#522-signature-operation-counting)).
 
@@ -4020,9 +4022,9 @@ The tapscript success-opcode scan uses the same push rule. A direct push or `OP_
 
 **Properties**:
 - Bounds: $result \leq |s|$ (each opcode byte counts at most once)
-- No CHECKMULTISIG: Tapscript disables OP_CHECKMULTISIG, OP_CHECKMULTISIGVERIFY; only CHECKSIG-family opcodes count
+- No CHECKMULTISIG: `OP_CHECKMULTISIG` and `OP_CHECKMULTISIGVERIFY` fail when they run in a tapscript. A branch not taken does not fail. Only CHECKSIG-family opcodes count.
 
-**Activation**: Block 709,632 (mainnet)
+**Activation**: These tapscript rules follow the block script mask. Block 709,632 is the activation constant, not the spending gate.
 
 ### 11.4 UTXO Commitments
 
@@ -4331,13 +4333,11 @@ $0 \leq stack \leq L_{stack}$, $0 \leq alt \leq L_{stack}$, and $stack + alt \ge
 
 Integration proofs verify that different consensus modules work together correctly, ensuring that cross-module interactions maintain mathematical correctness.
 
-**Theorem 13.3.5.1** (BIP65/BIP112 Locktime Consistency): BIP65 (CLTV) and BIP112 (CSV) use shared locktime logic consistently:
+**Theorem 13.3.5.1** (CLTV locktime type): The boundary at $500{,}000{,}000$ is the CLTV type rule. It is not the kind of a relative lock.
 
-$$\forall lt \in \mathbb{N}_{32}:$$
-$$\text{DecodeLocktime}(\text{EncodeLocktime}(lt)) = lt \land$$
-$$\text{LocktimeType}(lt) \text{ is consistent for CLTV and CSV}$$
+$$\forall lt \in \mathbb{N}_{32}: \text{DecodeLocktime}(\text{EncodeLocktime}(lt)) = lt$$
 
-*Proof*: CLTV and CSV share $\text{LocktimeType}$. Type determination is proven by blvm-spec-lock formal verification of **F_LocktimeTypeIsHeight** and **F_LocktimeTypeIsTimestamp**. Encode/decode round-trip is not a Z3 arithmetic obligation.
+*Proof*: Below $500{,}000{,}000$ the type is a block height, and at or above it the type is a timestamp. That determination is proven by blvm-spec-lock formal verification of **F_LocktimeTypeIsHeight** and **F_LocktimeTypeIsTimestamp**. Encode/decode round-trip is not a Z3 arithmetic obligation. A relative lock's kind is bit 22 (`CTX-002`).
 
 **Formula** (**F_LocktimeTypeIsHeight**):
 $$result \geq 0$$

@@ -64,7 +64,7 @@ Rules H01–H08 from Orange Paper [§5.3.1](PROTOCOL.md#531-header-validation).
 - **Implementation:** `block::header::validate_block_header` — Z3-verified (F_HeaderBitsFloor)
 
 ### HDR-007
-- **Rule:** A block header's compact bits MUST equal `next_required_bits` for that height, and double-SHA256(serialized header) MUST be less than or equal to ExpandTarget(those bits). Matching an ancestor's bits is not a substitute for the hash check. A header that meets an easier self-claimed target is invalid. Off a retarget boundary the required bits are the parent's, except where testnet, testnet4, or regtest allows the proof-of-work limit after a gap of more than two target spacings. On a boundary the required bits are the clamped retarget, capped at the proof-of-work limit. Regtest does not retarget. `connect_block_inner` compares bits when an ancestor callback is supplied, then checks the hash, and does both before BIP54.
+- **Rule:** A block header's compact bits MUST equal `next_required_bits` for that height, and double-SHA256(serialized header) MUST be less than or equal to ExpandTarget(those bits). Matching an ancestor's bits is not a substitute for the hash check. A header that meets an easier self-claimed target is invalid. Off a retarget boundary the required bits are the parent's, except where testnet, testnet4, or regtest allows the proof-of-work limit after a gap of more than two target spacings. Any other walks back to the nearest block that does not state the limit or stands at a retarget. At a retarget the allowance does not apply. On a boundary the required bits are the clamped retarget, capped at the proof-of-work limit. Regtest does not retarget. `connect_block_inner` compares bits when an ancestor callback is supplied, then checks the hash, and does both before BIP54.
 - **Specification:** [§5.3.1](PROTOCOL.md#531-header-validation) H07, [§7.1](PROTOCOL.md#71-difficulty-adjustment) GetNextWorkRequired, [§7.2](PROTOCOL.md#72-block-validation) CheckProofOfWork
 - **Implementation:** `pow::next_required_bits`, `pow::check_proof_of_work`, called from `block::connect::connect_block_inner` — Z3-verified predicate (Tier 1)
 
@@ -101,7 +101,7 @@ Rules governing block body composition and connection.
 - **Implementation:** `block::connect::connect_block_inner` → `transaction::check_tx_inputs` — Z3-verified (spec_locked)
 
 ### BLK-005
-- **Rule:** Every transaction in a block MUST pass script verification (VerifyScript) against the evolving UTXO set, except a production assume-valid skip: the block height is below the configured assume-valid height, an assume-valid hash is set, and chainwork meets the minimum. Signature-operation cost is still counted on that path.
+- **Rule:** Every transaction in a block MUST pass script verification (VerifyScript) against the evolving UTXO set, except an ancestor of the assumed-valid block, under the best header, with two weeks of work above it. Signature-operation cost is still counted on that path.
 - **Specification:** [§5.3](PROTOCOL.md#53-block-validation) ConnectBlock, [§5.2](PROTOCOL.md#52-script-execution) VerifyScript
 - **Implementation:** `block::connect::connect_block_inner` → `script::verify_script` — Z3-verified (spec_locked)
 
@@ -227,9 +227,9 @@ Structural and local validation rules for transactions.
 - **Implementation:** `SighashType::base_type`, `SighashType::is_all`, `transaction_hash::build_bip143_preimage` — Z3 consensus-set `sighash_base`. Lean `sighashBase` locks **F_SighashBase**
 
 ### TX-015
-- **Rule:** P2SH sighash MUST use the redeem script, not the scriptPubKey.
+- **Rule:** The sighash MUST use the script being run, from after the last executed OP_CODESEPARATOR. A signature checked inside a scriptSig covers that scriptSig.
 - **Specification:** [§5.1.1](PROTOCOL.md#511-transaction-sighash-calculation) SighashScriptCode, **Theorem 5.1.1**
-- **Implementation:** `transaction_hash::calculate_transaction_sighash` — Z3-verified (spec_locked)
+- **Implementation:** `script::eval_script_with_context_full_inner` — the subscript from the last executed OP_CODESEPARATOR
 
 ### TX-016
 - **Rule:** BIP143 witness sighash MUST bind prevouts, sequences, outpoint, scriptCode, amount, outputs, locktime, and sighash type. hashSequence MUST be zero when ANYONECANPAY is set or the base type is NONE or SINGLE. hashOutputs MUST be zero for NONE, and for SINGLE when the input index has no output.
@@ -273,13 +273,13 @@ Rules specific to coinbase transaction structure and validation.
 - **Implementation:** `bip_validation::check_bip34` — Z3-verified (F_BIP34PreActivationPass)
 
 ### CB-005
-- **Rule:** A coinbase txid that already has an unspent output is invalid at every height, except the two mainnet blocks in Table 3.
-- **Specification:** [§5.4.1](PROTOCOL.md#541-bip30-duplicate-coinbase-prevention) BIP30Check, **Theorem 5.4.1**
+- **Rule:** A transaction id that already has an unspent output is invalid at every height, except the two mainnet blocks in Table 3. The check does not turn off. After the known height-in-coinbase block the lookup may be skipped until height 1,983,702.
+- **Specification:** [§5.4.1](PROTOCOL.md#541-bip30-duplicate-transaction-ids) BIP30Check, **Theorem 5.4.1**
 - **Implementation:** `bip_validation::check_bip30` — Z3-verified (spec_locked)
 
 ### CB-006
-- **Rule:** A duplicate coinbase that is not one of those two blocks MUST be rejected.
-- **Specification:** [§5.4.1](PROTOCOL.md#541-bip30-duplicate-coinbase-prevention) **F_BIP30DuplicateRejected**
+- **Rule:** A duplicate transaction id that is not one of those two blocks MUST be rejected. The check does not turn off. After the known height-in-coinbase block the lookup may be skipped until height 1,983,702.
+- **Specification:** [§5.4.1](PROTOCOL.md#541-bip30-duplicate-transaction-ids) **F_BIP30DuplicateRejected**
 - **Implementation:** `bip_validation::check_bip30` — Z3-verified (F_BIP30DuplicateRejected)
 
 ### CB-007
@@ -293,7 +293,7 @@ Rules specific to coinbase transaction structure and validation.
 - **Implementation:** `transaction::check_coinbase_maturity` — spec_locked [§5.1](PROTOCOL.md#51-transaction-validation)
 
 ### CB-009
-- **Rule:** SegWit coinbase MUST include a valid witness commitment output when witness data is present.
+- **Rule:** SegWit coinbase MUST include a valid witness commitment output when any input has a witness item, including one empty item.
 - **Specification:** [§11.1.5](PROTOCOL.md#1115-witness-commitment-validation) ValidateWitnessCommitment
 - **Implementation:** `segwit::validate_witness_commitment` — Z3-verified (spec_locked)
 
@@ -354,17 +354,17 @@ Script execution, flags, and signature-operation counting.
 - **Implementation:** `sigop::count_witness_sigops`, `sigop::count_tapscript_sigops` — Z3-verified (spec_locked)
 
 ### SC-010
-- **Rule:** Tapscript sigop budget MUST count opcodes 0xac, 0xad, 0xba only at opcode positions (not inside pushes).
-- **Specification:** [§11.2.8](PROTOCOL.md#1128-tapscript-opcodes-and-sigop-counting-bip-342) CountTapscriptSigOps
-- **Implementation:** `sigop::count_tapscript_sigops` — Z3-verified (spec_locked)
+- **Rule:** CountTapscriptSigOps MUST count opcodes 0xac, 0xad, and 0xba only at opcode positions, not inside pushes. That count is not the validation budget.
+- **Specification:** [§11.2.8](PROTOCOL.md#1128-tapscript-opcodes-and-sigop-counting-bip-342) CountTapscriptSigOps, Tapscript validation budget
+- **Implementation:** `sigop::count_tapscript_sigops` — Z3-verified (spec_locked). The budget is the execution-time check, not this function.
 
 ### SC-011
-- **Rule:** When SCRIPT_VERIFY_NULLDUMMY is set, the extra stack element under the OP_CHECKMULTISIG signatures MUST be zero-length. OP_0 pushes that element. A one-byte 0x00 MUST fail. The check runs in the script being executed. `n` is the top stack item and `m` is under the `n` public keys.
+- **Rule:** When SCRIPT_VERIFY_NULLDUMMY is set, the extra stack element under the OP_CHECKMULTISIG or OP_CHECKMULTISIGVERIFY signatures MUST be zero-length. The opcode is the same check. OP_0 pushes that element. A one-byte 0x00 MUST fail. The check runs in the script being executed. `n` is the top stack item and `m` is under the `n` public keys.
 - **Specification:** [§5.4.5](PROTOCOL.md#545-bip147-nulldummy-enforcement) **Theorem 5.4.5**, **Theorem 5.4.5.1**
 - **Implementation:** `script::execute_opcode_with_context_full` — Z3 consensus-set `checkmultisig_stack`. `bip_validation::check_bip147` inspects a bare scriptPubKey and is not the connect path.
 
 ### SC-012
-- **Rule:** After BIP66 activation, ECDSA signatures MUST be strictly DER-encoded.
+- **Rule:** After BIP66 activation, an ECDSA signature that is checked against a key MUST be strictly DER-encoded. OP_CHECKMULTISIG does not look at a signature it never reaches.
 - **Specification:** [§5.4.3](PROTOCOL.md#543-bip66-strict-der-signature-validation) BIP66Check, **Theorem 5.4.3**
 - **Implementation:** `bip_validation::check_bip66` — Z3-verified (spec_locked)
 
@@ -374,7 +374,7 @@ Script execution, flags, and signature-operation counting.
 - **Implementation:** `script::eval_script` — Z3-verified (spec_locked)
 
 ### SC-014
-- **Rule:** Under SCRIPT_VERIFY_MINIMALIF, IF/NOTIF condition bytes MUST be minimal: empty is valid; length > 1 is invalid.
+- **Rule:** Under SCRIPT_VERIFY_MINIMALIF, IF/NOTIF condition bytes MUST be empty or exactly 0x01.
 - **Specification:** [§5.2.4](PROTOCOL.md#524-conditional-opcode-execution) IsMinimalIfCondition, **F_MinimalIfEmptyTrue**, **F_MinimalIfLongFalse**
 - **Implementation:** `script::control_flow::is_minimal_if_condition` — Z3-verified (F_* formulas)
 
@@ -389,7 +389,7 @@ Script execution, flags, and signature-operation counting.
 - **Implementation:** `block::script_cache::get_block_script_flags` — Z3-verified (spec_locked)
 
 ### SC-017
-- **Rule:** The block script mask MUST start as `P2SH | WITNESS | TAPROOT` for every transaction in the block. A script-flag exception hash replaces that mask. `SCRIPT_VERIFY_WITNESS` MUST NOT depend on a non-empty witness or on `IsSegWitTransaction`.
+- **Rule:** The block script mask MUST start as `P2SH | WITNESS | TAPROOT` for every transaction in the block. A script-flag exception hash replaces that mask. An exception may replace it with a smaller set. `DERSIG`, `CHECKLOCKTIMEVERIFY`, `CHECKSEQUENCEVERIFY`, and `NULLDUMMY` are then OR'd at their activation heights. `SCRIPT_VERIFY_WITNESS` MUST NOT depend on a non-empty witness or on `IsSegWitTransaction`.
 - **Specification:** [§5.2.5](PROTOCOL.md#525-script-verification-flags) block script mask, [§5.2.6](PROTOCOL.md#526-script-flag-exceptions) ScriptFlagExceptions
 - **Implementation:** `block::script_cache::get_block_script_verify_flags_core` — the connect mask. `get_block_script_flags` is not the connect path.
 
@@ -419,7 +419,7 @@ Script execution, flags, and signature-operation counting.
 - **Implementation:** `script::script_num_decode` — Z3-verified (spec_locked)
 
 ### SC-023
-- **Rule:** When SCRIPT_VERIFY_P2SH is set and the scriptPubKey is the 23-byte HASH160 pattern, a true hash match MUST be followed by EvalScript of the last scriptSig push. OP_RESERVED in that redeem fails. The redeem runs after scriptPubKey and before the witness.
+- **Rule:** When SCRIPT_VERIFY_P2SH is set and the scriptPubKey is the 23-byte HASH160 pattern, a true hash match MUST be followed by EvalScript of the last scriptSig push. OP_RESERVED in that redeem fails only when it runs. A branch not taken does not fail. The redeem runs after scriptPubKey and before the witness.
 - **Specification:** [§5.2](PROTOCOL.md#52-script-execution) VerifyScript step 4
 - **Implementation:** `script::verify_script` (`apply_p2sh_redeem`)
 
@@ -435,19 +435,19 @@ Script execution, flags, and signature-operation counting.
 UTXO set transitions and invariants.
 
 ### UTX-001
-- **Rule:** Non-coinbase ApplyTransaction MUST remove all spent prevouts and add all new outputs.
+- **Rule:** Non-coinbase ApplyTransaction MUST remove all spent prevouts. An output joins the set unless its script begins with `OP_RETURN` or is longer than 10,000 bytes.
 - **Specification:** [§5.3.2](PROTOCOL.md#532-transaction-application-equivalence) ApplyTransaction
-- **Implementation:** `block::apply::apply_transaction` — Z3-verified (spec_locked)
+- **Implementation:** the chain set the node reports. `block::apply::apply_transaction` inserts every output; [D-11](SPEC_CORE_DELTA.md#d-11--overlay-inserts-every-output) records that superset.
 
 ### UTX-002
-- **Rule:** Coinbase ApplyTransaction MUST only add outputs (no inputs removed).
+- **Rule:** Coinbase ApplyTransaction adds outputs that join and removes no inputs. An output joins the set unless its script begins with `OP_RETURN` or is longer than 10,000 bytes.
 - **Specification:** [§5.3.2](PROTOCOL.md#532-transaction-application-equivalence) ApplyTransaction
-- **Implementation:** `block::apply::apply_transaction` — Z3-verified (spec_locked)
+- **Implementation:** the chain set the node reports. `block::apply::apply_transaction` inserts every output; [D-11](SPEC_CORE_DELTA.md#d-11--overlay-inserts-every-output) records that superset.
 
 ### UTX-003
 - **Rule:** ApplyTransaction and ApplyTransactionWithId MUST produce identical UTXO results.
 - **Specification:** [§5.3.2](PROTOCOL.md#532-transaction-application-equivalence) **Theorem 5.3.2**
-- **Implementation:** `block::apply::apply_transaction`, `block::apply::apply_transaction_with_id` — Z3-verified (spec_locked)
+- **Implementation:** `block::apply::apply_transaction`, `block::apply::apply_transaction_with_id`
 
 ### UTX-004
 - **Rule:** ApplyUndo after ConnectBlock MUST restore the prior UTXO set (disconnect idempotency).
@@ -455,9 +455,9 @@ UTXO set transitions and invariants.
 - **Implementation:** `reorganization::disconnect_block` — Z3-verified (spec_locked)
 
 ### UTX-005
-- **Rule:** The sum of all UTXO values MUST equal total money supply at every height.
-- **Specification:** [§8.1](PROTOCOL.md#81-economic-security) **Theorem 8.1** (UTXO Set Invariant)
-- **Implementation:** `economic::verify_utxo_supply` — spec_locked [§8.1](PROTOCOL.md#81-economic-security)
+- **Rule:** The sum of coin values at a height is at most the subsidies issued through that height. On the main chain it is less: the genesis coinbase is not a coin, two later coinbases overwrote earlier ones of the same id, a coinbase may claim less than `BLK-006` allows, and an output that can never be spent is not a coin.
+- **Specification:** [§8.1](PROTOCOL.md#81-economic-security) **Theorem 8.1** (Coins and issued supply)
+- **Implementation:** `economic::verify_utxo_supply` — spec_locked [§8.1](PROTOCOL.md#81-economic-security). Debug check only. Not a block rejection.
 
 ### UTX-006
 - **Rule:** Valid non-coinbase transactions MUST conserve value: input sum ≥ output sum.
@@ -496,7 +496,7 @@ Height-dependent, time-dependent, and sequence-lock rules.
 - **Implementation:** `sequence_locks::calculate_sequence_locks` — Z3-verified (spec_locked)
 
 ### CTX-005
-- **Rule:** Time-based sequence locks MUST use value × 512 seconds added to coin MTP − 1.
+- **Rule:** Time-based sequence locks MUST use value × 512 seconds added to the median time of the block before the one that confirmed the coin, minus 1.
 - **Specification:** [§5.5](PROTOCOL.md#55-sequence-locks-bip68) CalculateSequenceLocks, **F_SequenceTimeEncoding**
 - **Implementation:** `sequence_locks::calculate_sequence_locks` — Z3-verified (F_* formulas)
 
@@ -506,7 +506,7 @@ Height-dependent, time-dependent, and sequence-lock rules.
 - **Implementation:** `sequence_locks::calculate_sequence_locks` — Z3-verified (F_* formulas)
 
 ### CTX-007
-- **Rule:** EvaluateSequenceLocks MUST return true iff block height > min_height (when set) AND block time > min_time (when set).
+- **Rule:** EvaluateSequenceLocks MUST return true iff block height > min_height (when set) AND the median time of the blocks before the block being judged > min_time (when set).
 - **Specification:** [§5.5](PROTOCOL.md#55-sequence-locks-bip68) EvaluateSequenceLocks, **F_EvalSeqLocks***, **Theorem 5.5.2**
 - **Implementation:** `sequence_locks::evaluate_sequence_locks` — Z3-verified (F_* formulas)
 
@@ -540,25 +540,34 @@ Height-dependent, time-dependent, and sequence-lock rules.
 - **Specification:** [§5.5](PROTOCOL.md#55-sequence-locks-bip68) CalculateSequenceLocks
 - **Implementation:** `block::connect::enforce_relative_locks`
 
+### CTX-014
+- **Rule:** When the operand's bit 31 is clear and the transaction version is at least 2, OP_CHECKSEQUENCEVERIFY MUST fail when bit 31 of the input's own sequence is set, when the operand and the sequence are not the same kind, and when the operand's value is above the sequence's value.
+- **Specification:** [§5.5](PROTOCOL.md#55-sequence-locks-bip68) OP_CHECKSEQUENCEVERIFY
+- **Implementation:** `OP_CHECKSEQUENCEVERIFY` in `script` (`locktime::check_bip112` compares kind and value)
+
+### CTX-015
+- **Rule:** CheckFinalTx($tx$, height, time) is true when the lock time is zero, or is below the block's height or time according to LocktimeType, or every input's sequence is `0xffffffff`. From height 419,328 the time is the median time past. Below that height the time is the block's own time.
+- **Specification:** [§5.3.2](PROTOCOL.md#532-transaction-application-equivalence) CheckFinalTx
+- **Implementation:** `block::connect::enforce_tx_finality`
 ---
 
 ## 8. Activation Height Tables
 
-Canonical activation and deactivation heights for this register (**not** Orange Paper [§8 Security Properties](PROTOCOL.md#8-security-properties)). Source: `blvm-primitives` constants (`BIP*_ACTIVATION_*`), `blvm-consensus::activation::ForkActivationTable`, Orange Paper [§5.4](PROTOCOL.md#54-bip-validation-rules) and [§5.2.5](PROTOCOL.md#525-script-verification-flags). Heights are **inclusive** (rule active when `height >= activation`). The duplicate-coinbase rule is active at every height.
+Canonical activation and deactivation heights for this register (**not** Orange Paper [§8 Security Properties](PROTOCOL.md#8-security-properties)). Source: `blvm-primitives` constants (`BIP*_ACTIVATION_*`), `blvm-consensus::activation::ForkActivationTable`, Orange Paper [§5.4](PROTOCOL.md#54-bip-validation-rules) and [§5.2.5](PROTOCOL.md#525-script-verification-flags). Heights are **inclusive** (rule active when `height >= activation`). The duplicate-transaction check is active at every height and does not turn off. After the known height-in-coinbase block the lookup may be skipped until height 1,983,702.
 
 ### Table 1 — Soft fork activation heights
 
 | Fork | BIP | Mainnet | Testnet | Regtest | Signet | Enforced by |
 |------|-----|---------|---------|---------|--------|-------------|
-| P2SH | 16 | 173,805 | 0 | 0 | 0 | `CalculateScriptFlags` / `ForkId::Bip16` |
+| P2SH | 16 | baseline mask | 0 | 0 | 0 | `get_block_script_verify_flags_core`. Height 173,805 gates `CalculateScriptFlags` only |
 | Height in coinbase | 34 | 227,931 | 21,111 | 1 | 1 | `BIP34Check`, `BIP90Check` (min version 2) |
 | Strict DER | 66 | 363,725 | 330,776 | 1 | 1 | `BIP66Check`, `BIP90Check` (min version 3) |
 | CLTV | 65 | 388,381 | 581,885 | 1 | 1 | `BIP65Check`, `BIP90Check` (min version 4) |
 | CSV + sequence locks | 68/112 | 419,328 | 770,112 | 1 | 1 | `CalculateSequenceLocks`, `CalculateScriptFlags` |
 | Median time past | 113 | 419,328 | 770,112 | 0 | 1 | H05 header floor whenever a time context is present. These heights are the BIP113 locktime cutoff in `enforce_tx_finality`, not a gate on the header check |
-| SegWit v0 | 141 | 481,824 | 834,624 | 0 | 1 | `ValidateSegWitBlock`, witness flags |
+| SegWit v0 | 141 | 481,824 | 834,624 | 0 | 1 | `ValidateSegWitBlock` (witness data on the block and the commitment). Spending a witness program follows the mask |
 | NULLDUMMY | 147 | 481,824 | 834,624 | 0 | 1 | `get_block_script_verify_flags_core` |
-| Taproot | 341/342 | 709,632 | 2,011,968 | 0 | 1 | Taproot validation, `TaprootActivationHeight` |
+| Taproot | 341/342 | mask | mask | 0 | 1 | block script mask. `taproot_activation_height` is not the spending gate |
 | CTV | 119 | — (disabled) | — (disabled) | 0 | — (disabled) | `BIP119Check` (feature-gated; `u64::MAX` = never) |
 | CSFS | 348 | — (disabled) | — (disabled) | 0 | — (disabled) | `BIP348Check` (feature-gated) |
 | Consensus cleanup | 54 | — (disabled) | — (disabled) | configurable | — (disabled) | `IsBip54ActiveAt`, version bits |
@@ -574,7 +583,7 @@ Canonical activation and deactivation heights for this register (**not** Orange 
 
 | Condition (height h) | Minimum version |
 |----------------------|-----------------|
-| h < BIP34 activation | 1 |
+| h < BIP34 activation | none (version 0 is valid) |
 | BIP34 ≤ h < BIP66 | 2 |
 | BIP66 ≤ h < BIP65 | 3 |
 | h ≥ BIP65 activation | 4 |
@@ -583,7 +592,7 @@ Versions retired after activation (informative): BIP34 retires 0,1; BIP66 retire
 
 ### Table 3 — BIP30 exempt blocks
 
-The duplicate-coinbase check is active on every network at every height. Only these two mainnet blocks are exempt, and only when the block hash matches:
+The duplicate-transaction check is active on every network at every height. It does not turn off. Only these two mainnet blocks are exempt, and only when the block hash matches:
 
 | Height | Block hash |
 |--------|------------|
@@ -641,17 +650,17 @@ BIP activation rule entries (refer to **[§8 of this register](#8-activation-hei
 - **Implementation:** `block::script_cache::calculate_base_script_flags_for_block` — Z3-verified (spec_locked)
 
 ### SF-006
-- **Rule:** SegWit (BIP141/143/147) MUST activate at mainnet height 481,824.
+- **Rule:** NULLDUMMY is added at mainnet height 481,824. Witness data on the block and the commitment use that height. Spending a witness program follows the mask.
 - **Specification:** [§11.1](PROTOCOL.md#111-segregated-witness-segwit), [§5.4.5](PROTOCOL.md#545-bip147-nulldummy-enforcement) BIP147Check
-- **Implementation:** `block::script_cache::calculate_base_script_flags_for_block` — Z3-verified (spec_locked)
+- **Implementation:** `block::script_cache::calculate_base_script_flags_for_block` adds NULLDUMMY at that height. It does not set WITNESS and does not check witness data or the commitment.
 
 ### SF-007
-- **Rule:** Taproot (BIP341/342) MUST activate at mainnet height 709,632.
+- **Rule:** Taproot (BIP341/342) activation constant MUST be mainnet height 709,632. That constant is not the spending gate.
 - **Specification:** [§11.2](PROTOCOL.md#112-taproot) **F_TaprootActivationMainnet**
 - **Implementation:** `activation::taproot_activation_height` — Z3-verified (F_TaprootActivationMainnet)
 
 ### SF-008
-- **Rule:** Taproot MUST activate at testnet height 2,011,968, regtest height 0, and signet height 1.
+- **Rule:** Taproot activation constants MUST be testnet height 2,011,968, regtest height 0, and signet height 1. Those constants are not the spending gate.
 - **Specification:** [§11.2](PROTOCOL.md#112-taproot) **F_TaprootActivationTestnet**, **F_TaprootActivationRegtest**; signet uses height 1 per `ForkActivationTable`
 - **Implementation:** `activation::taproot_activation_height` — Z3-verified (F_* formulas)
 
@@ -727,12 +736,12 @@ Numeric limits referenced by consensus rules (Orange Paper [§4](PROTOCOL.md#4-c
 - **Implementation:** `transaction::check_coinbase_maturity` — spec_locked [§5.1](PROTOCOL.md#51-transaction-validation)
 
 ### CONST-007
-- **Rule:** Scripts MUST respect L_script = 10,000, L_stack = 1,000, L_ops = 201, L_element = 520.
+- **Rule:** Base and WitnessV0 scripts MUST respect L_script = 10,000 and L_ops = 201. A Tapscript is held to neither. Every script respects L_stack = 1,000 and L_element = 520.
 - **Specification:** [§4.3](PROTOCOL.md#43-script-constants)
 - **Implementation:** `script::eval_script`, `witness::validate_segwit_witness_structure` — Z3-verified (spec_locked)
 
 ### CONST-008
-- **Rule:** On mainnet, testnet, testnet4, and signet, difficulty MUST adjust every 2,016 blocks with target spacing 600 seconds. Regtest MUST NOT retarget. Testnet, testnet4, and regtest MUST allow the proof-of-work limit when the header timestamp is more than two target spacings after the parent.
+- **Rule:** On mainnet, testnet, testnet4, and signet, difficulty MUST adjust every 2,016 blocks with target spacing 600 seconds. Regtest MUST NOT retarget. Off a retarget, testnet, testnet4, and regtest MUST allow the proof-of-work limit when the header timestamp is more than two target spacings after the parent, and otherwise walk back to the nearest block that does not state the limit or stands at a retarget. At a retarget the allowance does not apply.
 - **Specification:** [§4.4](PROTOCOL.md#44-difficulty-constants), [§7.1](PROTOCOL.md#71-difficulty-adjustment) GetNextWorkRequired
 - **Implementation:** `pow::next_required_bits` — Z3-verified (Tier 1)
 
@@ -794,12 +803,12 @@ Difficulty encoding and validation (Orange Paper [§7](PROTOCOL.md#7-proof-of-wo
 - **Implementation:** `pow::expand_target` — Z3-verified (F_* formulas)
 
 ### POW-003
-- **Rule:** GetNextWorkRequired result MUST be > 0 and ≤ MAX_TARGET.
+- **Rule:** GetNextWorkRequired result MUST be ≤ MAX_TARGET. It may be 0.
 - **Specification:** [§7.1](PROTOCOL.md#71-difficulty-adjustment) **Theorem 7.1.2**, **F_NextWorkClamped**
-- **Implementation:** `pow::get_next_work_required` — Z3-verified (F_* formulas)
+- **Implementation:** `pow::next_required_bits` — the connect path. `pow::get_next_work_required` still refuses 0 and is not that path.
 
 ### POW-004
-- **Rule:** CompressTarget MUST be the inverse of ExpandTarget for valid compact encodings.
+- **Rule:** Write-then-read of CompressTarget keeps the three bytes. Read-then-write need not. ExpandTarget(CompressTarget(T)) ≤ T.
 - **Specification:** [§7.1](PROTOCOL.md#71-difficulty-adjustment) GetNextWorkRequired (Compress step)
 - **Implementation:** `pow::compress_target` — Z3-verified (Tier 1 + spec_locked)
 
@@ -854,6 +863,16 @@ Segregated witness rules (Orange Paper [§11.1](PROTOCOL.md#111-segregated-witne
 - **Specification:** [§11.1.3](PROTOCOL.md#1113-witness-program-extraction) **F_WitnessVersionRejected**, **F_WitnessVersionAccepted**
 - **Implementation:** `witness::is_upgradable_witness_program` — Z3-verified (F_WitnessVersionRejected, F_WitnessVersionAccepted)
 
+### SEG-009
+- **Rule:** A witness commitment script that continues after the 32-byte commitment still matches. The 36-byte push is the push, not a maximum.
+- **Specification:** [§11.1.5](PROTOCOL.md#1115-witness-commitment-validation) OP_RETURN format
+- **Implementation:** `segwit::extract_witness_commitment`
+
+### SEG-010
+- **Rule:** A witness item, including one empty item, on an input that does not spend a witness program MUST fail that spend.
+- **Specification:** [§11.1.2](PROTOCOL.md#1112-witness-structure-validation)
+- **Implementation:** `script::verify_script` (`witness::witness_stack_is_null`)
+
 ---
 
 ## 14. Taproot
@@ -871,7 +890,7 @@ Taproot spending rules (Orange Paper [§11.2](PROTOCOL.md#112-taproot)).
 - **Implementation:** `taproot::validate_taproot_transaction` — Z3-verified (spec_locked)
 
 ### TAP-003
-- **Rule:** Output key MUST equal internal_key + TapTweak(merkle_root) × G.
+- **Rule:** Output key MUST equal internal_key + TapTweak(merkle_root) × G. The low bit of the control block's first byte is that output key's Y parity and is checked with the tweak. The rest of the byte is the leaf version.
 - **Specification:** [§11.2.2](PROTOCOL.md#1122-taproot-key-operations) ValidateTaprootKeyAggregation
 - **Implementation:** `taproot::validate_taproot_key_aggregation` — Z3-verified (spec_locked)
 
@@ -901,14 +920,29 @@ Taproot spending rules (Orange Paper [§11.2](PROTOCOL.md#112-taproot)).
 - **Implementation:** `taproot::compute_tapscript_signature_hash` — Z3-verified (spec_locked)
 
 ### TAP-009
-- **Rule:** OP_CHECKMULTISIG and OP_CHECKMULTISIGVERIFY MUST be disabled in tapscript.
+- **Rule:** OP_CHECKMULTISIG and OP_CHECKMULTISIGVERIFY fail when they run in a tapscript. A branch not taken does not fail.
 - **Specification:** [§11.2.8](PROTOCOL.md#1128-tapscript-opcodes-and-sigop-counting-bip-342) Tapscript Opcodes
 - **Implementation:** `script::eval_script` — Z3-verified (spec_locked)
 
 ### TAP-010
-- **Rule:** In tapscript, the OP_SUCCESS bytes MUST make the script succeed when present anywhere, including an unexecuted branch. 0xcc stays in that set until CSFS is active. In a legacy or witness-v0 script those bytes MUST fail.
+- **Rule:** In tapscript, the OP_SUCCESS bytes MUST make the script succeed when present anywhere, including an unexecuted branch. 0x50, 0x62, 0x89, 0x8a, and bb–fe stay in that set. 0xcc stays in that set until CSFS is active. In a legacy or witness-v0 script, the fifteen disabled opcodes fail wherever they stand, and so do OP_VERIF and OP_VERNOTIF. OP_RESERVED, OP_VER, OP_RESERVED1, OP_RESERVED2, and bb–fe fail only when they run.
 - **Specification:** [§5.2.1](PROTOCOL.md#521-p2sh-push-only-validation) opcode table
 - **Implementation:** `script::is_op_success`, `script::eval_script_with_context_full_inner` — Z3 consensus-set `tapscript_op_success`
+
+### TAP-011
+- **Rule:** In a tapscript, OP_CHECKSIG and OP_CHECKSIGVERIFY have no numeric argument. An empty signature is false. An empty key fails. A key that is neither empty nor 32 bytes accepts a non-empty signature when SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_PUBKEYTYPE is clear.
+- **Specification:** [§11.2.8](PROTOCOL.md#1128-tapscript-opcodes-and-sigop-counting-bip-342) OP_CHECKSIGADD
+- **Implementation:** `script::eval_checksig_tapscript`
+
+### TAP-012
+- **Rule:** A leaf version other than 0xc0 passes once its place in the tree is shown, and its script is not run.
+- **Specification:** [§11.2.3](PROTOCOL.md#1123-taproot-script-path) ValidateTaprootScriptPath
+- **Implementation:** `taproot::parse_taproot_script_path_witness`
+
+### TAP-013
+- **Rule:** In a tapscript, OP_IF and OP_NOTIF accept only an empty condition or the byte 0x01, whether or not MINIMALIF is set.
+- **Specification:** [§5.2.4](PROTOCOL.md#524-conditional-opcode-execution) IsMinimalIfCondition
+- **Implementation:** `script::control_flow::is_minimal_if_condition`
 
 ---
 
@@ -989,7 +1023,7 @@ Implementation safety properties (Orange Paper [§13.3](PROTOCOL.md#133-engineer
 - **Implementation:** `blvm_primitives::serialization::*` — Z3-verified (property tests)
 
 ### ENG-003
-- **Rule:** Locktime type boundary at 500,000,000 MUST be consistent for CLTV and CSV.
+- **Rule:** The locktime type boundary at 500,000,000 is the CLTV rule only.
 - **Specification:** [§13.3.5](PROTOCOL.md#1335-integration-proofs) **Theorem 13.3.5.1**
 - **Implementation:** `locktime::get_locktime_type` — Z3-verified (F_* formulas)
 
