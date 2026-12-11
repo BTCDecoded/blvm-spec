@@ -1,8 +1,8 @@
 {
-  "version": "0.0.0-dev+7e9de7e",
-  "git_describe": "7e9de7e",
-  "sha": "7e9de7ed3e2dd7e3a260995aa62d8fb28c599556",
-  "ref": "fix/orange-paper-recount",
+  "version": "0.0.0-dev+6d7d685",
+  "git_describe": "6d7d685",
+  "sha": "6d7d6853fd0e8087095249211475a0a9b9e98c15",
+  "ref": "main",
   "content_sha256": "da6be0fff4830954772937a9cf9da67b27ce8704f985707864b13a41c78f6fc2",
-  "generated_at": "2026-12-06T21:47:53.035Z"
+  "generated_at": "2026-12-11T19:33:18.136Z"
 }
