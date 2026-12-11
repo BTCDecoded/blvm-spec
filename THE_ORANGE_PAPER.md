@@ -23,7 +23,7 @@ The Orange Paper is split into two documents for clarity:
 
 ### PROTOCOL.md: Consensus Rules
 
-Sections 1–9 (foundations, core, mempool), plus protocol portions of 10–13:
+Sections 1–9 (foundations through the mempool), plus protocol portions of 10–13:
 
 - **1–9**: Introduction, System Model, Mathematical Foundations, Constants, State Transitions, Economic Model, Proof of Work, Security Properties, Mempool Protocol
 - **10**: Message Types (10.1), Connection Management (10.2), Handshake invariants (10.2.1), Block Sync (10.4), Transaction Relay (10.5)

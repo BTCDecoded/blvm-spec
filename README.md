@@ -38,7 +38,7 @@ The specification uses formal mathematical notation:
 - **Natural Numbers**: $\mathbb{N} = \{0, 1, 2, \ldots\}$ - Set of natural numbers
 - **Integers**: $\mathbb{Z} = \{\ldots, -2, -1, 0, 1, 2, \ldots\}$ - Set of integers
 
-### Core Data Structures
+### Data Structures
 - **OutPoint**: $\mathcal{O} = \mathbb{H} \times \mathbb{N}$
 - **Transaction**: $\mathcal{TX} = \mathbb{N} \times \mathcal{I}^* \times \mathcal{T}^* \times \mathbb{N}$
 - **Block**: $\mathcal{B} = \mathcal{H} \times \mathcal{TX}^*$

@@ -103,7 +103,7 @@ Rules governing block body composition and connection.
 ### BLK-005
 - **Rule:** Every transaction in a block MUST pass script verification (VerifyScript) against the evolving UTXO set, except an ancestor of the assumed-valid block, under the best header, with two weeks of work above it. Signature-operation cost is still counted on that path.
 - **Specification:** [§5.3](PROTOCOL.md#53-block-validation) ConnectBlock, [§5.2](PROTOCOL.md#52-script-execution) VerifyScript
-- **Implementation:** `block::connect::connect_block_inner` → `script::verify_script` — Z3-verified (spec_locked)
+- **Implementation:** `block::connect::connect_block_inner` calls `script::verify_script`. The node passes the burial flag as false, so the assumed-valid skip does not run ([D-12](SPEC_CORE_DELTA.md#d-12--assume-valid-script-skip)).
 
 ### BLK-006
 - **Rule:** The coinbase output value MUST NOT exceed block subsidy plus the sum of non-coinbase transaction fees.
@@ -931,7 +931,7 @@ Taproot spending rules (Orange Paper [§11.2](PROTOCOL.md#112-taproot)).
 
 ### TAP-011
 - **Rule:** In a tapscript, OP_CHECKSIG and OP_CHECKSIGVERIFY have no numeric argument. An empty signature is false. An empty key fails. A key that is neither empty nor 32 bytes accepts a non-empty signature when SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_PUBKEYTYPE is clear.
-- **Specification:** [§11.2.8](PROTOCOL.md#1128-tapscript-opcodes-and-sigop-counting-bip-342) OP_CHECKSIGADD
+- **Specification:** [§11.2.8](PROTOCOL.md#1128-tapscript-opcodes-and-sigop-counting-bip-342) tapscript OP_CHECKSIG
 - **Implementation:** `script::eval_checksig_tapscript`
 
 ### TAP-012
@@ -1087,8 +1087,8 @@ HDR-008 node wiring; UTX-005 `VerifyUtxoSupply`; BIP54 BLK-012–014; ConnectBlo
 
 | Metric | Count |
 |--------|------:|
-| **Total rules** | **163** |
-| **With Orange Paper backing** | **163** |
+| **Total rules** | **172** |
+| **With Orange Paper backing** | **172** |
 | **UNIMPLEMENTED gaps (all crates)** | **0** |
 | **UNSPECIFIED / partial** | **0** |
 | **Activation height tables** | **4** ([§8 of this register](#8-activation-height-tables)) |

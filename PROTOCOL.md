@@ -21,7 +21,7 @@ This paper presents a mathematical specification of the Bitcoin consensus protoc
    - 2.2.1 [Networks and Parameters](#221-networks-and-parameters)
 3. [Mathematical Foundations](#3-mathematical-foundations)
    - 3.1 [Basic Types](#31-basic-types)
-   - 3.2 [Core Data Structures](#32-core-data-structures)
+   - 3.2 [Data Structures](#32-data-structures)
    - 3.3 [Script System](#33-script-system)
 4. [Consensus Constants](#4-consensus-constants)
    - 4.1 [Monetary Constants](#41-monetary-constants)
@@ -143,7 +143,7 @@ Bitcoin is a distributed consensus system that maintains a shared ledger of tran
 This specification is organized into five main parts:
 
 1. **Foundations** ([§2](#2-system-model)–[§4](#4-consensus-constants)): Mathematical foundations, data structures, and constants
-2. **Core Protocol** ([§5](#5-state-transition-functions)–[§8](#8-security-properties)): State transitions, economic model, proof-of-work, and security
+2. **Consensus protocol** ([§5](#5-state-transition-functions)–[§8](#8-security-properties)): State transitions, economic model, proof-of-work, and security
 3. **Network Layer** ([§9](#9-mempool-protocol)–[§11](#11-advanced-features)): Mempool, P2P protocol, and advanced features
 4. **Mining Protocol** ([§12](#12-mining-protocol)): Block creation and mining process ([§12.1](./ARCHITECTURE.md#121-block-template-generation) and [§12.3](./ARCHITECTURE.md#123-mining-process) are in `ARCHITECTURE.md`; [§12.2](#122-coinbase-transaction) and [§12.4](#124-block-template-interface) are in this file)
 5. **Engineering invariants** ([§13](#13-engineering-specific-edge-cases)): Overflow, serialization, resource limits, and the spec-lock witness ([§13.3](#133-engineering-invariants)). [§13.1](./ARCHITECTURE.md#131-performance), [§13.2](./ARCHITECTURE.md#132-security), and [§13.4](./ARCHITECTURE.md#134-peer-consensus-protocol) are in `ARCHITECTURE.md`
@@ -212,9 +212,9 @@ Four invariants are universal across this specification and never restated per-f
 
 `blvm-spec-lock` infers (1) and (2) from the Rust return type via `auto_type_contracts`. All `F_*` formula bodies are mechanically verified by `blvm-spec-lock` unless marked *unverified*. Properties sections state only mathematically non-trivial constraints beyond these four.
 
-### 3.2 Core Data Structures
+### 3.2 Data Structures
 
-**OutPoint**: $\mathcal{O} = \mathbb{H} \times \mathbb{N}$ (see [§3.2](#32-core-data-structures), [Cartesian product](https://en.wikipedia.org/wiki/Cartesian_product))  
+**OutPoint**: $\mathcal{O} = \mathbb{H} \times \mathbb{N}$ (see [§3.2](#32-data-structures), [Cartesian product](https://en.wikipedia.org/wiki/Cartesian_product))  
 **Transaction Input**: $\mathcal{I} = \mathcal{O} \times \mathbb{S} \times \mathbb{N}$ (see [§3.3](#33-script-system))  
 **Transaction Output**: $\mathcal{T} = \mathbb{Z} \times \mathbb{S}$ (see [§4.1](#41-monetary-constants))  
 **Transaction**: $\mathcal{TX} = \mathbb{N} \times \mathcal{I}^* \times \mathcal{T}^* \times \mathbb{N}$ (see [Transaction Validation](#51-transaction-validation), [Kleene star](https://en.wikipedia.org/wiki/Kleene_star))  
@@ -3991,7 +3991,7 @@ n+1 & \text{if } |pk| \notin \{0, 32\} \land sig \neq \epsilon \land \neg \text{
 \text{fail} & \text{otherwise}
 \end{cases}$$
 
-`OP_CHECKSIG` and `OP_CHECKSIGVERIFY` in a tapscript use the same key and signature rules and have no numeric argument. An empty signature is false. `OP_CHECKSIGVERIFY` fails when that check is false.
+**OP_CHECKSIG** and **OP_CHECKSIGVERIFY** in a tapscript use the same key and signature rules and have no numeric argument. An empty signature is false. `OP_CHECKSIGVERIFY` fails when that check is false.
 
 **SigOp cost**: $\text{SigOpCount}(\texttt{0xba}) = 1$ (same as OP_CHECKSIG, OP_CHECKSIGVERIFY).
 
@@ -4212,7 +4212,7 @@ Before $H_{54}$, coinbase $\text{nLockTime}$ is not constrained by this rule.
 
 ### 13.3 Engineering Invariants
 
-Subsections **[13.3.1](#1331-integer-arithmetic-overflowunderflow)**–**[13.3.5](#1335-integration-proofs)** state engineering invariants and cross-module integration properties that implementations must satisfy together with the core protocol.
+Subsections **[13.3.1](#1331-integer-arithmetic-overflowunderflow)**–**[13.3.5](#1335-integration-proofs)** state engineering invariants and cross-module integration properties that implementations must satisfy together with the consensus protocol.
 
 #### 13.3.1 Integer Arithmetic Overflow/Underflow
 
