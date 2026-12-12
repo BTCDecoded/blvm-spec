@@ -188,7 +188,7 @@ Transaction $tx_2$ can replace $tx_1$ if:
 - **Rule:** Under SCRIPT_VERIFY_MINIMALIF, IF/NOTIF condition bytes MUST be empty or exactly 0x01.
 - **Confidence:** high
 - **Evidence:** bitcoin-core/src/script/interpreter.cpp:621 explicitly states: 'Under witness v0 rules it is only a policy rule, enabled through SCRIPT_VERIFY_MINIMALIF' (src/policy/policy.h:123; absent from GetBlockScriptFlags at validation.cpp:2249-2285). Tapscript minimal-IF is T1 in TAP-013.
-- **Note:** Misclassified in CONSENSUS_SPEC.md as consensus: in Core, WitnessV0 SCRIPT_VERIFY_MINIMALIF is strictly relay policy (T3b). Tapscript minimal-IF is T1 (TAP-013).
+- **Note:** Resolved by Josh: confirmed T3b relay policy for WitnessV0 SCRIPT_VERIFY_MINIMALIF (Tapscript minimal-IF stays T1 in TAP-013).
 
 ### CTX-009 (T3b (Relay and Mempool Policy))
 - **Rule:** Mempool admission MUST require absolute and relative locktimes satisfied at chain tip.

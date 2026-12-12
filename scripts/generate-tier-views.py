@@ -244,16 +244,16 @@ def render_consensus_rules(manifest: dict, rules: list[dict]) -> str:
         "| BIP141 / BIP143 / BIP147 (SegWit) | 481,824 | Adds `SCRIPT_VERIFY_NULLDUMMY` and enforces witness commitment / block weight rules; `SCRIPT_VERIFY_WITNESS` is in baseline mask |",
         "| BIP341 / BIP342 (Taproot) | Baseline script mask | Active on every block except exception block 692,261 (`0000000000000000000f14c35b2d841e986ab5441de8c585d5ffe55ea1e395ad`); historical activation height 709,632 |",
         "",
-        "## Known Core-vs-Paper Discrepancies Affecting Tier 1 Rules",
+        "## Core-Alignment Clarifications Applied on This Branch",
         "",
-        "Implementers matching Bitcoin mainnet consensus should note these discrepancies found during source verification against Bitcoin Core v31.99 (`471323f`):",
-        "1. **CB-009 (Witness commitment without witness data)**: Core `CheckWitnessMalleation` (`src/validation.cpp:3867-3897`) validates the coinbase witness commitment and 32-byte witness reserved value whenever SegWit is active and a commitment output exists, even if zero transactions carry witness data. `CB-009` currently states the check only when an input has a witness item.",
-        "2. **HDR-004 (Future block timestamp)**: Core (`src/validation.cpp:4103`) compares against local system clock `NodeClock::now() + 7200`, not peer-adjusted `network_time`.",
-        "3. **HDR-003 (Zero timestamp)**: Core (`src/validation.cpp:3823-3830, 4075-4105`) has no standalone `timestamp != 0` check; on mainnet `height >= 1`, `timestamp > MTP` already implies `timestamp > 0`.",
-        "4. **REORG-001 / ARCHITECTURE.md 11.3**: Fork choice requires the **valid** chain with strictly greater cumulative work (`FindMostWorkChain`, `src/validation.cpp:3116-3146`). `ARCHITECTURE.md` 11.3 line 83 erroneously says 'longer chain' and omits validity.",
-        "5. **SC-022 / CScriptNum width**: Core enforces a 4-byte `CScriptNum` default (`src/script/script.h:243`) and a 5-byte `CScriptNum` width for `OP_CHECKLOCKTIMEVERIFY` and `OP_CHECKSEQUENCEVERIFY` (`src/script/interpreter.cpp:544, 574`). `PROTOCOL.md` 5.4.5 omits these byte-width limits.",
-        "6. **BLK-005 (Assume-valid)**: Skipping scripts on ancestors of an assumed-valid block is an optional sync optimization, not a consensus rule. Validating every script matches mainnet consensus identically.",
-        "7. **UTX-001 / UTX-002 (Provably unspendable outputs)**: Excluding `OP_RETURN` and `>10,000`-byte scripts from the UTXO set cannot change block validity verdicts, but is required to match Core's UTXO set count and AssumeUTXO MuHash (`src/validation.cpp:2213`).",
+        "Verified against Bitcoin Core v31.99 (`471323f`) and reflected directly in canonical sources on `feat/spec-tiers`:",
+        "1. **CB-009 (Witness commitment without witness data)**: Aligned with Core `CheckWitnessMalleation` (`src/validation.cpp:3867-3897`) and `PROTOCOL.md` 11.1.5 `F_WitnessCommitmentShape`: validates commitment whenever SegWit is active and a commitment output exists, even with zero witness transactions.",
+        "2. **HDR-004 (Future block timestamp)**: Aligned with Core v27+ local system wall clock `NodeClock::now() + 7200` (`src/validation.cpp:4103`).",
+        "3. **HDR-003 (Zero timestamp)**: Noted as redundant on mainnet `height >= 1` via `timestamp > MTP` (`src/validation.cpp:4087`); Core has no standalone zero-timestamp check.",
+        "4. **REORG-001 / ARCHITECTURE.md 11.3**: Fixed to specify the **valid** chain with strictly greater cumulative work (`FindMostWorkChain`, `src/validation.cpp:3116-3146`) and cross-referenced from `PROTOCOL.md` 5.3.",
+        "5. **SC-022 / PROTOCOL.md 5.4.5 (`CScriptNum` width)**: Added 4-byte default (`src/script/script.h:243`) and 5-byte `OP_CHECKLOCKTIMEVERIFY`/`OP_CHECKSEQUENCEVERIFY` limits (`src/script/interpreter.cpp:544, 574`).",
+        "6. **BLK-005 (Assume-valid)**: Script validity is Tier 1; skipping scripts on buried ancestors of an assumed-valid block is an optional Tier 5 sync optimization (`SPEC_CORE_DELTA.md` D-12 updated).",
+        "7. **UTX-001 / UTX-002 (Provably unspendable outputs)**: Kept in Tier 1 so Tier 1 guarantees both block-validity parity and Core `gettxoutsetinfo` / AssumeUTXO MuHash parity (`src/validation.cpp:2213`).",
         "",
     ]
 
@@ -316,12 +316,12 @@ def render_consensus_spec(manifest: dict, proto_secs: list[dict], arch_secs: lis
     lines.extend(
         [
             "",
-            "## Important Errata Carried Forward From Canonical Sources",
+            "## Canonical Core-Alignment Updates Included Below",
             "",
-            "- **Section 5.3.2 (`ConnectBlock`)**: The piecewise formula omits block weight (`4,000,000`), block sigop cost (`80,000`), BIP30/34, relative sequence locks, witness commitment, and merkle root/CVE-2012-2459 checks. Read 5.3.2 together with 5.3.3 and `generated/BITCOIN_CONSENSUS_RULES.md`.",
-            "- **Section 11.3 (`Chain Reorganization`, pulled from `ARCHITECTURE.md`)**: Fork choice selects the **valid** chain with strictly greater cumulative work (`FindMostWorkChain`, `bitcoin-core/src/validation.cpp:3116`). Ignore the prose phrase 'longer chain' in the canonical paragraph.",
-            "- **Section 13.3.3 (`Resource Limit Enforcement`)**: The 1,000,000-byte transaction limit applies to **non-witness (stripped)** serialized size (`bitcoin-core/src/consensus/tx_check.cpp:18`), not total serialized size with witness.",
-            "- **Section 5.4.5 (`DecodeCScriptNum`)**: Standard script numeric opcodes enforce a 4-byte `CScriptNum` limit (`bitcoin-core/src/script/script.h:243`), while `OP_CHECKLOCKTIMEVERIFY` and `OP_CHECKSEQUENCEVERIFY` allow 5-byte `CScriptNum` operands (`bitcoin-core/src/script/interpreter.cpp:544, 574`).",
+            "- **Section 5.3.2 (`ConnectBlock`)**: Updated to include non-empty block/single coinbase, merkle root and CVE-2012-2459 mutation check, block weight (`4,000,000`), block sigop cost (`80,000`), active BIP checks, relative sequence locks, and SegWit witness commitment validation.",
+            "- **Section 11.3 (`Chain Reorganization`, pulled from `ARCHITECTURE.md` and cross-referenced from `PROTOCOL.md` 5.3)**: Fixed to select the **valid** chain with strictly greater cumulative work (`FindMostWorkChain`, `bitcoin-core/src/validation.cpp:3116`).",
+            "- **Section 13.3.3 (`Resource Limit Enforcement`)**: Clarified that the 1,000,000-byte transaction limit applies to **non-witness (stripped)** serialized size (`bitcoin-core/src/consensus/tx_check.cpp:18`).",
+            "- **Section 5.4.5 (`DecodeCScriptNum`)**: Added explicit 4-byte default (`bitcoin-core/src/script/script.h:243`) and 5-byte `OP_CHECKLOCKTIMEVERIFY`/`OP_CHECKSEQUENCEVERIFY` `CScriptNum` limits (`bitcoin-core/src/script/interpreter.cpp:544, 574`).",
             "",
         ]
     )
@@ -500,21 +500,12 @@ def render_classification_table(
             )
         )
 
-    lines.extend(
-        [
-            "",
-            "## Part 3: Items Flagged for Josh's Decision",
-            "",
-            "| Item | Current Tier | Confidence | Issue / Question for Josh |",
-            "|------|--------------|------------|---------------------------|",
-        ]
-    )
-
+    open_items = []
     for s in proto_secs + arch_secs:
         key = f"{s['file']}#{s['id']}"
         e = sec_map[key]
         if e.get("needs_josh_decision"):
-            lines.append(
+            open_items.append(
                 f"| `{key}` ({strip_em_dashes(s['title']).replace('|', '/')}) | **{e['tier']}** | {e['confidence']} | {strip_em_dashes(e.get('notes', '')).replace('|', '/')} |"
             )
 
@@ -522,9 +513,30 @@ def render_classification_table(
         rid = r["id"]
         e = rule_map[rid]
         if e.get("needs_josh_decision"):
-            lines.append(
+            open_items.append(
                 f"| `{rid}` | **{e['tier']}** | {e['confidence']} | {strip_em_dashes(e.get('notes', '')).replace('|', '/')} |"
             )
+
+    if open_items:
+        lines.extend(
+            [
+                "",
+                "## Part 3: Items Flagged for Josh's Decision",
+                "",
+                "| Item | Current Tier | Confidence | Issue / Question for Josh |",
+                "|------|--------------|------------|---------------------------|",
+                *open_items,
+            ]
+        )
+    else:
+        lines.extend(
+            [
+                "",
+                "## Part 3: Items Flagged for Josh's Decision",
+                "",
+                "None. All 12 previously open decisions have been resolved by Josh and applied on `feat/spec-tiers` (see `TIERS.md` section 4).",
+            ]
+        )
 
     return "\n".join(lines).strip() + "\n"
 

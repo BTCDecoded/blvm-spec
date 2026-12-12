@@ -49,15 +49,15 @@ Rules H01–H08 from Orange Paper [§5.3.1](PROTOCOL.md#531-header-validation).
 
 ### HDR-003
 - **Tier:** T1 (Mainnet Consensus)
-- **Confidence:** medium
-- **Rule:** A block header timestamp MUST NOT be zero.
+- **Confidence:** high
+- **Rule:** A block header timestamp MUST NOT be zero. (Note: redundant on mainnet at height >= 1 because HDR-005 implies timestamp > MTP >= 1,231,006,505 > 0; Bitcoin Core has no standalone zero-timestamp check.)
 - **Specification:** [§5.3.1](PROTOCOL.md#531-header-validation) H03. Unconditional; enforced even without `TimeContext` (§5.3.1 Notes).
 - **Implementation:** `block::header::validate_block_header` — Z3-verified (spec_locked)
 
 ### HDR-004
 - **Tier:** T1 (Mainnet Consensus)
-- **Confidence:** medium
-- **Rule:** A block header timestamp MUST NOT exceed network time plus 7,200 seconds (T_future).
+- **Confidence:** high
+- **Rule:** A block header timestamp MUST NOT exceed local system wall-clock time plus 7,200 seconds (T_future; matches Bitcoin Core v27+ `NodeClock::now() + MAX_FUTURE_BLOCK_TIME`).
 - **Specification:** [§5.3.1](PROTOCOL.md#531-header-validation) H04, [§4.4](PROTOCOL.md#44-difficulty-constants) T_future. Requires `TimeContext`. Connect supplies that context, including during initial block download. A missing parent header above height 0 rejects the block (§5.3.1 Notes).
 - **Implementation:** `block::header::validate_block_header` — Z3-verified (spec_locked)
 
@@ -126,8 +126,8 @@ Rules governing block body composition and connection.
 
 ### BLK-005
 - **Tier:** T1 (Mainnet Consensus)
-- **Confidence:** medium
-- **Rule:** Every transaction in a block MUST pass script verification (VerifyScript) against the evolving UTXO set, except an ancestor of the assumed-valid block, under the best header, with two weeks of work above it. Signature-operation cost is still counted on that path.
+- **Confidence:** high
+- **Rule:** Every transaction in a block MUST pass script verification (VerifyScript) against the evolving UTXO set. (Optional Tier 5 sync optimization: a node MAY skip VerifyScript for ancestors of an assumed-valid block under the best header with two weeks of work above it, while still counting sigop cost and falling back to full verification on any hash mismatch.)
 - **Specification:** [§5.3](PROTOCOL.md#53-block-validation) ConnectBlock, [§5.2](PROTOCOL.md#52-script-execution) VerifyScript
 - **Implementation:** `block::connect::connect_block_inner` calls `script::verify_script`. The node passes the burial flag as false, so the assumed-valid skip does not run ([D-12](SPEC_CORE_DELTA.md#d-12--assume-valid-script-skip)).
 
@@ -390,8 +390,8 @@ Rules specific to coinbase transaction structure and validation.
 
 ### CB-009
 - **Tier:** T1 (Mainnet Consensus)
-- **Confidence:** medium
-- **Rule:** SegWit coinbase MUST include a valid witness commitment output when any input has a witness item, including one empty item.
+- **Confidence:** high
+- **Rule:** When SegWit is active, if the coinbase contains a witness commitment output it MUST have a valid 32-byte coinbase witness reserved value and matching witness commitment hash (even if zero transactions carry witness data); if no commitment output is present, no input MAY carry any witness item (including one empty item).
 - **Specification:** [§11.1.5](PROTOCOL.md#1115-witness-commitment-validation) ValidateWitnessCommitment
 - **Implementation:** `segwit::validate_witness_commitment` — Z3-verified (spec_locked)
 
@@ -508,14 +508,14 @@ Script execution, flags, and signature-operation counting.
 
 ### SC-015
 - **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** medium
+- **Confidence:** high
 - **Rule:** Script verification flags MUST be monotone in height (never removed once activated).
 - **Specification:** [§5.2.5](PROTOCOL.md#525-script-verification-flags) CalculateScriptFlags
 - **Implementation:** `block::script_cache::calculate_script_flags_for_block` — Z3-verified (spec_locked)
 
 ### SC-016
 - **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** medium
+- **Confidence:** high
 - **Rule:** When a block hash is in ScriptFlagExceptions, override flags MUST be used instead of CalculateScriptFlags.
 - **Specification:** [§5.2.6](PROTOCOL.md#526-script-flag-exceptions) ScriptFlagExceptions, GetBlockScriptFlags
 - **Implementation:** `block::script_cache::get_block_script_flags` — Z3-verified (spec_locked)
@@ -557,8 +557,8 @@ Script execution, flags, and signature-operation counting.
 
 ### SC-022
 - **Tier:** T1 (Mainnet Consensus)
-- **Confidence:** medium
-- **Rule:** CScriptNum decoding for OP_CHECKMULTISIG m and n MUST treat empty bytes as zero.
+- **Confidence:** high
+- **Rule:** CScriptNum decoding MUST treat empty bytes as zero (including OP_CHECKMULTISIG m and n), enforce a 4-byte maximum for general numeric script opcodes (`nDefaultMaxNumSize = 4`), and allow up to 5-byte operands for OP_CHECKLOCKTIMEVERIFY and OP_CHECKSEQUENCEVERIFY.
 - **Specification:** [§5.4.5.1](PROTOCOL.md#545-bip147-nulldummy-enforcement) **Theorem 5.4.5.1**, DecodeCScriptNum
 - **Implementation:** `script::script_num_decode` — Z3-verified (spec_locked)
 
@@ -584,14 +584,14 @@ UTXO set transitions and invariants.
 
 ### UTX-001
 - **Tier:** T1 (Mainnet Consensus)
-- **Confidence:** medium
+- **Confidence:** high
 - **Rule:** Non-coinbase ApplyTransaction MUST remove all spent prevouts. An output joins the set unless its script begins with `OP_RETURN` or is longer than 10,000 bytes.
 - **Specification:** [§5.3.2](PROTOCOL.md#532-transaction-application-equivalence) ApplyTransaction
 - **Implementation:** the chain set the node reports. `block::apply::apply_transaction` inserts every output; [D-11](SPEC_CORE_DELTA.md#d-11--overlay-inserts-every-output) records that superset.
 
 ### UTX-002
 - **Tier:** T1 (Mainnet Consensus)
-- **Confidence:** medium
+- **Confidence:** high
 - **Rule:** Coinbase ApplyTransaction adds outputs that join and removes no inputs. An output joins the set unless its script begins with `OP_RETURN` or is longer than 10,000 bytes.
 - **Specification:** [§5.3.2](PROTOCOL.md#532-transaction-application-equivalence) ApplyTransaction
 - **Implementation:** the chain set the node reports. `block::apply::apply_transaction` inserts every output; [D-11](SPEC_CORE_DELTA.md#d-11--overlay-inserts-every-output) records that superset.
@@ -605,7 +605,7 @@ UTXO set transitions and invariants.
 
 ### UTX-004
 - **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** medium
+- **Confidence:** high
 - **Rule:** ApplyUndo after ConnectBlock MUST restore the prior UTXO set (disconnect idempotency).
 - **Specification:** [§5.3.2](PROTOCOL.md#532-transaction-application-equivalence), [§8.2.1](PROTOCOL.md#821-integration-properties) ConnectBlock-DisconnectBlock Idempotency
 - **Implementation:** `reorganization::disconnect_block` — Z3-verified (spec_locked)
@@ -859,8 +859,8 @@ BIP activation rule entries (refer to **[§8 of this register](#8-activation-hei
 - **Implementation:** `block::script_cache::calculate_base_script_flags_for_block` adds NULLDUMMY at that height. It does not set WITNESS and does not check witness data or the commitment.
 
 ### SF-007
-- **Tier:** T1 (Mainnet Consensus)
-- **Confidence:** medium
+- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
+- **Confidence:** high
 - **Rule:** Taproot (BIP341/342) activation constant MUST be mainnet height 709,632. That constant is not the spending gate.
 - **Specification:** [§11.2](PROTOCOL.md#112-taproot) **F_TaprootActivationMainnet**
 - **Implementation:** `activation::taproot_activation_height` — Z3-verified (F_TaprootActivationMainnet)
@@ -1261,7 +1261,7 @@ Reorg and chain-work rules (Orange Paper [§11.3](ARCHITECTURE.md#113-chain-reor
 ### REORG-001
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** ShouldReorganize MUST return true only when the candidate chain has strictly greater cumulative work.
+- **Rule:** ShouldReorganize MUST return true only when the candidate chain is valid and has strictly greater cumulative work than the active chain.
 - **Specification:** [§11.3](ARCHITECTURE.md#113-chain-reorganization) ShouldReorganize
 - **Implementation:** `reorganization::should_reorganize` — Z3-verified (Tier 1)
 
@@ -1274,7 +1274,7 @@ Reorg and chain-work rules (Orange Paper [§11.3](ARCHITECTURE.md#113-chain-reor
 
 ### REORG-003
 - **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** medium
+- **Confidence:** high
 - **Rule:** DisconnectBlock with undo log MUST perfectly invert ConnectBlock. The IBD undo log reads each spent coin from the view the block was checked against. A missing spent coin is an error. An output that replaces a coin already in that view records the replaced coin. An empty log is not a successful disconnect.
 - **Specification:** [§11.3.1](ARCHITECTURE.md#1131-undo-log-pattern) DisconnectBlock, [§8.2.1](PROTOCOL.md#821-integration-properties) Idempotency Property
 - **Implementation:** `reorganization::disconnect_block`, `block::script_cache::undo_log_from_overlay` — disconnect predicate Z3-verified (spec_locked)

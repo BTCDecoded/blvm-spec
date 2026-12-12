@@ -77,17 +77,17 @@ The random peer selection ensures uniform probability distribution over all poss
 
 ### 11.3 Chain Reorganization
 
-**Chain Selection**: Choose chain with most cumulative work
-$$\text{BestChain} = \arg\max_{chain} \sum_{block \in chain} \text{Work}(block)$$
+**Chain Selection**: Choose the valid chain with the most cumulative work
+$$\text{BestChain} = \arg\max_{chain \in \text{ValidChains}} \sum_{block \in chain} \text{Work}(block)$$
 
-When a longer chain is found, reorganization proceeds in three phases:
+When a valid chain with strictly greater cumulative work is found, reorganization proceeds in three phases:
 1. Disconnect blocks from current tip
 2. Connect blocks from new chain
 3. Update UTXO set accordingly
 
 **ShouldReorganize**: $\mathcal{B} \times \mathcal{B} \rightarrow \{\text{true}, \text{false}\}$
 
-Returns `true` iff the candidate chain has strictly more cumulative proof-of-work than the current tip.
+Returns `true` iff the candidate chain is valid and has strictly more cumulative proof-of-work than the current tip.
 
 **Properties**:
 - Boolean result: $result \in \{\text{true}, \text{false}\}$
@@ -275,7 +275,7 @@ MineBlock is always boolean-valued (success/failure). Proven by blvm-spec-lock f
 
 ### 13.4 Peer Consensus Protocol
 
-*One valid algorithm. Protocol requires UTXO commitment verification; this section describes one peer consensus approach.*
+*Optional extension (Tier 4). Bitcoin mainnet consensus does not require UTXO commitment verification (see [PROTOCOL.md 11.4](./PROTOCOL.md#114-utxo-commitments)); this section describes one peer consensus approach when UTXO commitments are enabled.*
 
 The peer consensus protocol implements an N-of-M consensus model for UTXO commitment verification. It discovers diverse peers and finds consensus among them to verify UTXO commitments without trusting any single peer. This protocol is used in conjunction with UTXO commitments (section 11.4) to enable efficient UTXO set synchronization.
 

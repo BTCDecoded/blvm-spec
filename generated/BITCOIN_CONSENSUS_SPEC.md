@@ -7,7 +7,7 @@ Original Orange Paper section numbers are preserved verbatim so cross-references
 
 | Section | Source File | Title | Confidence |
 |---------|-------------|-------|------------|
-| 2.2.1 | `PROTOCOL.md` | Networks and Parameters | medium |
+| 2.2.1 | `PROTOCOL.md` | Networks and Parameters | high |
 | 3.1 | `PROTOCOL.md` | Basic Types | high |
 | 3.2 | `PROTOCOL.md` | Data Structures | high |
 | 3.3 | `PROTOCOL.md` | Script System | high |
@@ -21,18 +21,18 @@ Original Orange Paper section numbers are preserved verbatim so cross-references
 | 5.2.1 | `PROTOCOL.md` | P2SH Push-Only Validation | high |
 | 5.2.2 | `PROTOCOL.md` | Signature Operation Counting | high |
 | 5.2.3 | `PROTOCOL.md` | Stack Operations | high |
-| 5.2.4 | `PROTOCOL.md` | Conditional Opcode Execution | medium |
-| 5.2.5 | `PROTOCOL.md` | Script Verification Flags | medium |
+| 5.2.4 | `PROTOCOL.md` | Conditional Opcode Execution | high |
+| 5.2.5 | `PROTOCOL.md` | Script Verification Flags | high |
 | 5.2.6 | `PROTOCOL.md` | Script Flag Exceptions | high |
 | 5.3 | `PROTOCOL.md` | Block Validation | high |
-| 5.3.1 | `PROTOCOL.md` | Header Validation | medium |
-| 5.3.2 | `PROTOCOL.md` | Transaction Application Equivalence | medium |
-| 5.3.3 | `PROTOCOL.md` | ConnectBlock Pipeline | medium |
+| 5.3.1 | `PROTOCOL.md` | Header Validation | high |
+| 5.3.2 | `PROTOCOL.md` | Transaction Application Equivalence | high |
+| 5.3.3 | `PROTOCOL.md` | ConnectBlock Pipeline | high |
 | 5.4.1 | `PROTOCOL.md` | BIP30: Duplicate transaction ids | high |
 | 5.4.2 | `PROTOCOL.md` | BIP34: Block Height in Coinbase | high |
 | 5.4.3 | `PROTOCOL.md` | BIP66: Strict DER Signature Validation | high |
 | 5.4.4 | `PROTOCOL.md` | BIP90: Block Version Enforcement | high |
-| 5.4.5 | `PROTOCOL.md` | BIP147: NULLDUMMY Enforcement | medium |
+| 5.4.5 | `PROTOCOL.md` | BIP147: NULLDUMMY Enforcement | high |
 | 5.4.7 | `PROTOCOL.md` | BIP65: OP_CHECKLOCKTIMEVERIFY (CLTV) | high |
 | 5.5 | `PROTOCOL.md` | Sequence Locks (BIP68) | high |
 | 6.1 | `PROTOCOL.md` | Block Subsidy | high |
@@ -47,7 +47,7 @@ Original Orange Paper section numbers are preserved verbatim so cross-references
 | 11.1.2 | `PROTOCOL.md` | Witness Structure Validation | high |
 | 11.1.3 | `PROTOCOL.md` | Witness Program Extraction | high |
 | 11.1.4 | `PROTOCOL.md` | Witness Merkle Root | high |
-| 11.1.5 | `PROTOCOL.md` | Witness Commitment Validation | medium |
+| 11.1.5 | `PROTOCOL.md` | Witness Commitment Validation | high |
 | 11.1.7 | `PROTOCOL.md` | Block Validation | high |
 | 11.1.8 | `PROTOCOL.md` | Nested SegWit (P2WSH-in-P2SH, P2WPKH-in-P2SH) | high |
 | 11.1.9 | `PROTOCOL.md` | BIP143 Witness Sighash (ComputeWitnessSignatureHash) | high |
@@ -64,29 +64,29 @@ Original Orange Paper section numbers are preserved verbatim so cross-references
 | 11.3 | `ARCHITECTURE.md` | Chain Reorganization | high |
 | 13.3.1 | `PROTOCOL.md` | Integer Arithmetic Overflow/Underflow | high |
 | 13.3.2 | `PROTOCOL.md` | Serialization/Deserialization Correctness | high |
-| 13.3.3 | `PROTOCOL.md` | Resource Limit Enforcement | medium |
+| 13.3.3 | `PROTOCOL.md` | Resource Limit Enforcement | high |
 | 13.3.4 | `PROTOCOL.md` | Parser Determinism | high |
 
-## Important Errata Carried Forward From Canonical Sources
+## Canonical Core-Alignment Updates Included Below
 
-- **Section 5.3.2 (`ConnectBlock`)**: The piecewise formula omits block weight (`4,000,000`), block sigop cost (`80,000`), BIP30/34, relative sequence locks, witness commitment, and merkle root/CVE-2012-2459 checks. Read 5.3.2 together with 5.3.3 and `generated/BITCOIN_CONSENSUS_RULES.md`.
-- **Section 11.3 (`Chain Reorganization`, pulled from `ARCHITECTURE.md`)**: Fork choice selects the **valid** chain with strictly greater cumulative work (`FindMostWorkChain`, `bitcoin-core/src/validation.cpp:3116`). Ignore the prose phrase 'longer chain' in the canonical paragraph.
-- **Section 13.3.3 (`Resource Limit Enforcement`)**: The 1,000,000-byte transaction limit applies to **non-witness (stripped)** serialized size (`bitcoin-core/src/consensus/tx_check.cpp:18`), not total serialized size with witness.
-- **Section 5.4.5 (`DecodeCScriptNum`)**: Standard script numeric opcodes enforce a 4-byte `CScriptNum` limit (`bitcoin-core/src/script/script.h:243`), while `OP_CHECKLOCKTIMEVERIFY` and `OP_CHECKSEQUENCEVERIFY` allow 5-byte `CScriptNum` operands (`bitcoin-core/src/script/interpreter.cpp:544, 574`).
+- **Section 5.3.2 (`ConnectBlock`)**: Updated to include non-empty block/single coinbase, merkle root and CVE-2012-2459 mutation check, block weight (`4,000,000`), block sigop cost (`80,000`), active BIP checks, relative sequence locks, and SegWit witness commitment validation.
+- **Section 11.3 (`Chain Reorganization`, pulled from `ARCHITECTURE.md` and cross-referenced from `PROTOCOL.md` 5.3)**: Fixed to select the **valid** chain with strictly greater cumulative work (`FindMostWorkChain`, `bitcoin-core/src/validation.cpp:3116`).
+- **Section 13.3.3 (`Resource Limit Enforcement`)**: Clarified that the 1,000,000-byte transaction limit applies to **non-witness (stripped)** serialized size (`bitcoin-core/src/consensus/tx_check.cpp:18`).
+- **Section 5.4.5 (`DecodeCScriptNum`)**: Added explicit 4-byte default (`bitcoin-core/src/script/script.h:243`) and 5-byte `OP_CHECKLOCKTIMEVERIFY`/`OP_CHECKSEQUENCEVERIFY` `CScriptNum` limits (`bitcoin-core/src/script/interpreter.cpp:544, 574`).
 
 #### 2.2.1 Networks and Parameters
 
-*Source: `PROTOCOL.md` section 2.2.1 | Tier: T1 | Confidence: medium*
-*Editorial note: Mixed section: mainnet parameters are T1, while testnet/testnet4/signet/regtest parameters are T2.*
+*Source: `PROTOCOL.md` section 2.2.1 | Tier: T1 | Confidence: high*
+*Editorial note: Resolved by Josh: mainnet column labeled T1 and alt-network columns labeled T2 inside 2.2.1.*
 
-Consensus rules are identical across networks. Only parameters differ.
+Consensus rules are identical across networks. Only parameters differ. Mainnet parameters below are **Tier 1 (Mainnet Consensus)**; parameters for `testnet`, `testnet4`, `signet`, and `regtest` are **Tier 2 (Alternative-Network Consensus)** and may be omitted by a mainnet-only implementation.
 
 **Network set**: $\text{Network} = \{\text{mainnet}, \text{testnet}, \text{testnet4}, \text{signet}, \text{regtest}\}$
 
 For each $n \in \text{Network}$, the following parameters may differ:
 
-| Parameter | mainnet | testnet | testnet4 | signet | regtest |
-|-----------|---------|---------|----------|--------|---------|
+| Parameter | mainnet (Tier 1) | testnet (Tier 2) | testnet4 (Tier 2) | signet (Tier 2) | regtest (Tier 2) |
+|-----------|------------------|------------------|-------------------|-----------------|------------------|
 | $\text{EnforceBIP94}(n)$ | false | false | true | false | configurable |
 | $\text{SignetChallenge}(n)$ | $\emptyset$ | $\emptyset$ | $\emptyset$ | script | $\emptyset$ |
 | $\text{ScriptFlagExceptions}(n)$ | 2 blocks | 1 block | 0 | 0 | 0 |
@@ -751,8 +751,8 @@ Where $S_{max} = 80,000$ (MAX_BLOCK_SIGOPS_COST).
 
 #### 5.2.4 Conditional Opcode Execution
 
-*Source: `PROTOCOL.md` section 5.2.4 | Tier: T1 | Confidence: medium*
-*Editorial note: Mixed section: control flow and Tapscript minimal-IF are T1, but WitnessV0 SCRIPT_VERIFY_MINIMALIF (SC-014) is T3b relay policy in Core.*
+*Source: `PROTOCOL.md` section 5.2.4 | Tier: T1 | Confidence: high*
+*Editorial note: Resolved by Josh: control flow and Tapscript minimal-IF are T1; WitnessV0 SCRIPT_VERIFY_MINIMALIF (SC-014) is T3b.*
 
 **Execution State**: $fExec \in \{\text{true}, \text{false}\}$ (current execution state)
 
@@ -811,8 +811,8 @@ When the byte string has more than one byte ($|bytes| > 1$), IsMinimalIfConditio
 
 #### 5.2.5 Script Verification Flags
 
-*Source: `PROTOCOL.md` section 5.2.5 | Tier: T1 | Confidence: medium*
-*Editorial note: Contains both the T1 block script mask (SC-017) and legacy per-tx CalculateScriptFlags (SC-015/SC-016, T5) plus relay flag notes.*
+*Source: `PROTOCOL.md` section 5.2.5 | Tier: T1 | Confidence: high*
+*Editorial note: Resolved by Josh: block script mask (SC-017) is T1; legacy per-tx CalculateScriptFlags (SC-015/SC-016) is T5.*
 
 **CalculateScriptFlags**: $\mathcal{TX} \times \mathcal{W}^? \times \mathbb{N} \times \text{Network} \rightarrow \mathbb{N}_{32}$
 
@@ -906,6 +906,8 @@ Where $h_b = \text{hash}(b)$ is the block hash. Mainnet has 2 exceptions (BIP16,
 
 *Intuition.* A block is accepted only if its **header** satisfies proof-of-work, version, and time rules relative to chain context ([§5.3.1](#531-header-validation), detailed with PoW in [§7](#7-proof-of-work)) and its **body** applies cleanly to the UTXO set at the connecting height. Concretely, transactions are checked in order: each must pass structural checks and input/value rules against the **evolving** UTXO set after prior transactions in the same block; the **first** transaction is the coinbase, whose outputs are capped by block subsidy plus the fees aggregated from non-coinbase transactions. Separating header checks from Merkle/consensus transaction checks reflects what nodes can validate locally versus what binds the ordered tx list to `merkle_root` (enforced inside connect logic rather than inside the header predicate alone).
 
+**Fork Choice (Mainnet Consensus, Tier 1):** Across competing valid chains, nodes MUST select the valid chain with the greatest cumulative proof-of-work (`BestChain`, `ShouldReorganize`, `CalculateChainWork`); see [§11.3](./ARCHITECTURE.md#113-chain-reorganization) in `ARCHITECTURE.md` for the formal definitions.
+
 **ConnectBlock**: $\mathcal{B} \times \mathcal{US} \times \mathbb{N} \rightarrow \{\text{valid}, \text{invalid}\} \times \mathcal{US}$
 
 **CheckCoinbaseSubsidy**: $\mathcal{TX} \times \mathbb{Z} \times \mathbb{Z} \rightarrow \{\text{true}, \text{false}\}$
@@ -921,8 +923,8 @@ For block $b = (h, txs)$ with UTXO set $us$ at height $height$:
 
 #### 5.3.1 Header Validation
 
-*Source: `PROTOCOL.md` section 5.3.1 | Tier: T1 | Confidence: medium*
-*Editorial note: Paper-vs-Core discrepancies on H03 (timestamp!=0) and H04 (network_time vs local NodeClock::now()).*
+*Source: `PROTOCOL.md` section 5.3.1 | Tier: T1 | Confidence: high*
+*Editorial note: Resolved by Josh: H03 redundancy note and H04 local NodeClock::now() updated in PROTOCOL.md 5.3.1.*
 
 **ValidBlockHeader**: $\mathcal{H} \times \mathbb{N} \times \mathcal{C} \rightarrow \{\text{true}, \text{false}\}$
 
@@ -932,8 +934,8 @@ For block $b = (h, txs)$ with UTXO set $us$ at height $height$:
 |------|-----------|----------------|
 | H01: Version before BIP34 | no minimum; version 0 is valid | `check_bip90` (§5.4.4) |
 | H02: Height-dependent version (BIP90) | $h.\text{version} \geq \text{MinVersion}(height)$ | `check_bip90` (§5.4.4) |
-| H03: Non-zero timestamp | $h.\text{timestamp} \neq 0$ | `validate_block_header` |
-| H04: Timestamp within window | $h.\text{timestamp} \leq ctx.\text{network\_time} + \text{MAX\_FUTURE\_BLOCK\_TIME}$ | `validate_block_header` |
+| H03: Non-zero timestamp | $h.\text{timestamp} \neq 0$ (redundant on mainnet at height $\geq 1$, where H05 implies $h.\text{timestamp} > 1{,}231{,}006{,}505 > 0$; Bitcoin Core has no standalone zero-timestamp check) | `validate_block_header` |
+| H04: Timestamp within window | $h.\text{timestamp} \leq ctx.\text{local\_time} + \text{MAX\_FUTURE\_BLOCK\_TIME}$ (Bitcoin Core v27+ compares against local system wall clock `NodeClock::now()`, not peer-adjusted network time) | `validate_block_header` |
 | H05: Timestamp after MTP | $h.\text{timestamp} > \text{MedianTimePast}(\text{recent headers})$ | `validate_block_header` |
 | H06: Non-zero bits | $h.\text{bits} \neq 0$ | `validate_block_header` |
 | H07: Proof of work | $h.\text{bits} = \text{NextRequiredBits}$, and $\text{SHA256}(\text{SHA256}(\text{serialize}(h))) \leq \text{ExpandTarget}(h.\text{bits})$. The compact target is not negative, zero, or an overflow. The chain limit is that bits comparison. `check_proof_of_work` does not repeat it | `next_required_bits`, `check_proof_of_work` (§7.1, §7.2) |
@@ -993,8 +995,8 @@ When the compact bits word is zero (`bits == 0`), header validation always retur
 
 #### 5.3.2 Transaction Application Equivalence
 
-*Source: `PROTOCOL.md` section 5.3.2 | Tier: T1 | Confidence: medium*
-*Editorial note: Spec defect confirmed: ConnectBlock formula omits weight, sigops, BIP30/34, CSV, witness commitment, and merkle checks; also mixes in T5 helper equivalence.*
+*Source: `PROTOCOL.md` section 5.3.2 | Tier: T1 | Confidence: high*
+*Editorial note: Resolved by Josh: ConnectBlock piecewise formula updated with weight, sigops, BIPs, sequence locks, witness commitment, and merkle checks.*
 
 **Theorem 5.3.2** (ApplyTransaction Equivalence): The functions `apply_transaction` and `apply_transaction_with_id` produce identical results:
 
@@ -1010,8 +1012,12 @@ $$\text{ApplyTransaction}(tx, us, h) = \text{ApplyTransactionWithId}(tx, \text{C
 **CheckFinalTx**($tx$, height, time) is true when the lock time is zero, or is below the block's height or time according to $\text{LocktimeType}$, or every input's sequence is `0xffffffff`. From height 419,328 the time is the median time past. Below that height the time is the block's own time.
 
 $$\text{ConnectBlock}(b = (h, txs), us, \text{height}) = \begin{cases}
+(\text{invalid}, us) & \text{if } |txs| = 0 \lor \neg\text{IsCoinbase}(txs[0]) \lor \exists i > 0 : \text{IsCoinbase}(txs[i]) \\
+(\text{invalid}, us) & \text{if } \neg\text{ValidBlockHeader}(h) \lor \text{ComputeMerkleRoot}(txs) \neq h.\text{merkle\_root} \lor \text{MerkleMutated}(txs) \\
+(\text{invalid}, us) & \text{if } \text{CalculateBlockWeight}(b) > W_{max} \lor \text{BlockSigOpCost}(b, us) > S_{max} \\
 (\text{invalid}, us) & \text{if } \exists tx \in txs : \neg\text{CheckFinalTx}(tx, \text{height}, \text{time}) \\
-(\text{invalid}, us) & \text{if } \neg\text{ValidBlockHeader}(h) \\
+(\text{invalid}, us) & \text{if } \neg\text{ActiveBIPChecks}(b, us, \text{height}) \lor \neg\text{EvaluateSequenceLocks}(b, us, \text{height}) \\
+(\text{invalid}, us) & \text{if SegWit active and } \neg\text{CheckWitnessMalleation}(b) \\
 (\text{invalid}, us) & \text{if } \exists tx \in txs : \text{CheckTransaction}(tx) \neq \text{valid} \\
 (\text{invalid}, us) & \text{if } \exists tx \in txs : \text{CheckTxInputs}(tx, us, \text{height}) = (\text{invalid}, \cdot) \\
 (\text{invalid}, us) & \text{if } \exists tx \in txs : \neg\text{VerifyScripts}(tx, us, \text{height}) \\
@@ -1019,7 +1025,7 @@ $$\text{ConnectBlock}(b = (h, txs), us, \text{height}) = \begin{cases}
 (\text{valid}, us') & \text{otherwise}
 \end{cases}$$
 
-Where $us' = \text{ApplyTransactions}(txs, us)$ in the final case.
+Where $us' = \text{ApplyTransactions}(txs, us)$ in the final case, and $\text{ActiveBIPChecks}$ enforces active mainnet consensus rules (BIP30 duplicate-txid prevention, BIP34 coinbase height, BIP90 header version) at their respective activation heights.
 
 **ApplyTransaction**: $\mathcal{TX} \times \mathcal{US} \rightarrow \mathcal{US}$
 
@@ -1038,16 +1044,16 @@ us \cup \{(tx.\text{id}, i) \mapsto tx.\text{outputs}[i] : \text{output } i \tex
 
 #### 5.3.3 ConnectBlock Pipeline
 
-*Source: `PROTOCOL.md` section 5.3.3 | Tier: T1 | Confidence: medium*
-*Editorial note: Mixes T1 block validation steps with BLVM crate names, inactive BIP54 (T4), and debug Theorem 8.1 (T5).*
+*Source: `PROTOCOL.md` section 5.3.3 | Tier: T1 | Confidence: high*
+*Editorial note: Resolved by Josh: ConnectBlock pipeline cleaned up (active mainnet BIPs separated from inactive BIP54; assume-valid marked optional T5; witness commitment aligned with Core).*
 
 Normative block connection order (implementation-neutral summary; see TIERS.md for BIP54 exclusion and Core deltas):
 
 1. CheckFinalTx($tx$, height, time) for every transaction (a non-final transaction is invalid before later checks)
-2. Header checks inside connect: H03–H06 (`validate_block_header`; H04 and H05 only with a time context), H01 and H02 (`check_bip90`), and H07 (`check_proof_of_work`, plus `next_required_bits` when ancestors are supplied). H08 runs before connect
-3. BIP checks (BIP30, BIP34, BIP65, BIP66, BIP68, BIP90, BIP112, BIP113, BIP141, BIP147, BIP341/342) gated by activation
-4. Transaction loop: CheckTransaction, CheckTxInputs, VerifyScript, sigop limit, and the consensus weight cap (weight above 4000000). VerifyScript is skipped for an ancestor of the assumed-valid block, under the best header, with two weeks of work above it. Signature-operation cost is still counted. Before that loop, `enforce_relative_locks` calls `EvaluateSequenceLocks`.
-5. CheckCoinbaseSubsidy (coinbase output ≤ subsidy + fees) and the witness commitment when any input has a witness item, including one empty item
+2. Header checks inside connect: H03-H06 (`validate_block_header`; H04 and H05 only with a time context), H01 and H02 (`check_bip90`), and H07 (`check_proof_of_work`, plus `next_required_bits` when ancestors are supplied). H08 runs before connect
+3. Active mainnet BIP checks (BIP30, BIP34) gated by activation; inactive proposed soft forks (such as BIP54, Tier 4) are not enforced on mainnet
+4. Transaction loop: CheckTransaction, CheckTxInputs, VerifyScript, sigop limit ($S_{max} = 80{,}000$), and the consensus weight cap ($W_{max} = 4{,}000{,}000$). Skipping VerifyScript for an ancestor of an assumed-valid block under the best header with two weeks of work above it is an optional local sync optimization (Tier 5), not a consensus rule; signature-operation cost is still counted. Before that loop, `enforce_relative_locks` calls `EvaluateSequenceLocks`.
+5. CheckCoinbaseSubsidy (coinbase output $\leq$ subsidy + fees) and SegWit witness commitment validation: when SegWit is active and a coinbase witness commitment output is present, validate the 32-byte coinbase witness reserved value and commitment hash even if no transaction carries witness data; when no commitment output is present, reject any witness item (including one empty item), matching `F_WitnessCommitmentShape` ([§11.1.5](#1115-witness-commitment-validation))
 
 #### 5.4.1 BIP30: Duplicate transaction ids
 
@@ -1269,8 +1275,8 @@ Before BIP90 activation (fork not yet active), all blocks pass the version enfor
 
 #### 5.4.5 BIP147: NULLDUMMY Enforcement
 
-*Source: `PROTOCOL.md` section 5.4.5 | Tier: T1 | Confidence: medium*
-*Editorial note: Omission: DecodeCScriptNum does not specify Core's 4-byte default and 5-byte CLTV/CSV CScriptNum width limits.*
+*Source: `PROTOCOL.md` section 5.4.5 | Tier: T1 | Confidence: high*
+*Editorial note: Resolved by Josh: 4-byte default and 5-byte CLTV/CSV CScriptNum operand width limits added to PROTOCOL.md 5.4.5.*
 
 **BIP147Check**: $\mathbb{S} \times \mathbb{S} \times \mathbb{N} \rightarrow \{\text{valid}, \text{invalid}\}$
 
@@ -1304,6 +1310,10 @@ $$\text{DecodeCScriptNum}(bytes) = \begin{cases}
 \end{cases}$$
 
 Where $\text{DecodeLittleEndian}(bytes)$ decodes bytes as a minimal little-endian signed integer.
+
+**CScriptNum Operand Width Limits (Consensus, Tier 1):**
+- **Default script numeric opcodes** (`OP_ADD`, `OP_SUB`, `OP_PICK`, `OP_CHECKMULTISIG`, etc.): maximum 4 bytes (`nDefaultMaxNumSize = 4`, signed range $[-2^{31}+1, 2^{31}-1]$). Operands longer than 4 bytes fail script execution.
+- **Locktime opcodes** (`OP_CHECKLOCKTIMEVERIFY` and `OP_CHECKSEQUENCEVERIFY`): maximum 5 bytes (`nMaxNumSize = 5`, allowing unsigned 32-bit locktime and sequence values up to $2^{32}-1$ without sign-bit overflow). Operands longer than 5 bytes fail script execution.
 
 **OP_CHECKMULTISIG Stack Consumption**: OP_CHECKMULTISIG consumes $m + n + 3$ stack elements where:
 1. $m$ signatures
@@ -2342,8 +2352,8 @@ $$\text{ComputeWitnessMerkleRoot}(b, w_1, \ldots, w_n) = \text{ComputeMerkleRoot
 
 #### 11.1.5 Witness Commitment Validation
 
-*Source: `PROTOCOL.md` section 11.1.5 | Tier: T1 | Confidence: medium*
-*Editorial note: Paper-vs-Core discrepancy: Core checks coinbase witness commitment whenever present at height >= 481,824 even with zero witness txs (src/validation.cpp:3870-3897).*
+*Source: `PROTOCOL.md` section 11.1.5 | Tier: T1 | Confidence: high*
+*Editorial note: Resolved by Josh: aligned with Core CheckWitnessMalleation and F_WitnessCommitmentShape for post-SegWit blocks with a commitment output.*
 
 **ValidateWitnessCommitment**: $\mathcal{TX} \times \mathbb{H} \times \mathcal{W}^* \rightarrow \{\text{true}, \text{false}\}$
 
@@ -2839,19 +2849,19 @@ The tapscript success-opcode scan uses the same push rule. A direct push or `OP_
 ### 11.3 Chain Reorganization
 
 *Source: `ARCHITECTURE.md` section 11.3 | Tier: T1 | Confidence: high*
-*Editorial note: Critical defect: consensus fork choice lives only in ARCHITECTURE.md, says 'longer chain' on line 83, omits 'valid' on line 80, and D-10 notes wrapping vs saturating chain work.*
+*Editorial note: Resolved by Josh: fixed to 'valid chain with strictly greater cumulative work' and cross-referenced from PROTOCOL.md 5.3.*
 
-**Chain Selection**: Choose chain with most cumulative work
-$$\text{BestChain} = \arg\max_{chain} \sum_{block \in chain} \text{Work}(block)$$
+**Chain Selection**: Choose the valid chain with the most cumulative work
+$$\text{BestChain} = \arg\max_{chain \in \text{ValidChains}} \sum_{block \in chain} \text{Work}(block)$$
 
-When a longer chain is found, reorganization proceeds in three phases:
+When a valid chain with strictly greater cumulative work is found, reorganization proceeds in three phases:
 1. Disconnect blocks from current tip
 2. Connect blocks from new chain
 3. Update UTXO set accordingly
 
 **ShouldReorganize**: $\mathcal{B} \times \mathcal{B} \rightarrow \{\text{true}, \text{false}\}$
 
-Returns `true` iff the candidate chain has strictly more cumulative proof-of-work than the current tip.
+Returns `true` iff the candidate chain is valid and has strictly more cumulative proof-of-work than the current tip.
 
 **Properties**:
 - Boolean result: $result \in \{\text{true}, \text{false}\}$
@@ -2932,15 +2942,15 @@ $$\forall x \in \mathcal{D}: \text{serialize}(x) \text{ is deterministic (same i
 
 #### 13.3.3 Resource Limit Enforcement
 
-*Source: `PROTOCOL.md` section 13.3.3 | Tier: T1 | Confidence: medium*
-*Editorial note: Wording bug: line 4284 omits 'non-witness (stripped)' on the 1,000,000-byte tx limit (witness txs can exceed 1,000,000 raw bytes).*
+*Source: `PROTOCOL.md` section 13.3.3 | Tier: T1 | Confidence: high*
+*Editorial note: Resolved by Josh: line 4284 clarified to state non-witness (stripped) transaction size.*
 
 **Critical Requirement**: DoS protection limits must be enforced deterministically at exact boundaries.
 
 **Edge Cases**:
 1. **Script Operation Limit**: Increment then compare $c > L_{ops}$ ($L_{ops} = 201$). Exactly 201 counted non-push opcodes must pass; the 202nd must fail. (Base / WitnessV0 only; Tapscript has no 201-op cap.)
 2. **Combined stack limit**: $|stack| + |altstack| \leq L_{stack} = 1000$ must pass; 1001 must fail. The check is the combined size, not the main stack alone.
-3. **Transaction Size**: Exactly 1,000,000 bytes must pass, 1,000,001 must fail
+3. **Transaction Size (non-witness / stripped)**: Exactly 1,000,000 bytes must pass, 1,000,001 must fail (full serialized size with witness may exceed 1,000,000 bytes up to $W_{max}$)
 4. **Coinbase ScriptSig**: Must be exactly 2-100 bytes (boundary validation)
 
 **Implementation**: All limits checked before resource exhaustion. Boundary behavior must match consensus on the live network exactly.
