@@ -1409,7 +1409,7 @@ $$\forall tx \in \mathcal{TX}, lt \in \mathbb{N}_{32}: \text{BIP65Check}(tx, i, 
 **Formula** (**F_BIP65Passes**):
 $$result == true$$
 
-When locktime types match and transaction locktime meets the script minimum ($tx\_locktime \geq stack\_locktime$), CLTV validation passes. $(tx\_locktime, stack\_locktime) = (0, 0)$ with matching types is valid on mainnet (block 659901).
+When both locktimes are block heights ($tx\_locktime < 500{,}000{,}000$ and $stack\_locktime < 500{,}000{,}000$), so their types match, and transaction locktime meets the script minimum ($tx\_locktime \geq stack\_locktime$), CLTV validation passes. $(tx\_locktime, stack\_locktime) = (0, 0)$ with matching types is valid on mainnet (block 659901).
 
 **Formula** (**F_BIP65PassesTimestamp**):
 $$result == true$$
@@ -1435,7 +1435,7 @@ When the transaction uses a timestamp-type locktime ($tx\_locktime \geq 500{,}00
 **Formula** (**F_BIP65RejectsValueTooLow**):
 $$result == false$$
 
-When both locktimes are the same type (both block-heights) but the transaction locktime does not meet the script minimum ($tx\_locktime < stack\_locktime$), CLTV validation rejects. The value-comparison term `tx_locktime >= stack_locktime` is false under this precondition.
+When both locktimes are block heights ($tx\_locktime < 500{,}000{,}000$ and $stack\_locktime < 500{,}000{,}000$) but the transaction locktime does not meet the script minimum ($tx\_locktime < stack\_locktime$), CLTV validation rejects. The value-comparison term `tx_locktime >= stack_locktime` is false under this precondition.
 
 **Formula** (**F_BIP65RejectsTimestampValueTooLow**):
 $$result == false$$
@@ -1560,12 +1560,12 @@ When a minimum timestamp constraint is active ($\text{min\_time} \geq 0$) and th
 **Formula** (**F_EvalSeqLocksBothMet**):
 $$result == true$$
 
-When both a height constraint and a timestamp constraint are active and both are satisfied ($\text{block\_height} > \text{min\_height}$ and $\text{time} > \text{min\_time}$), EvaluateSequenceLocks returns true. Both guard clauses evaluate to true, so their conjunction holds.
+When both a height constraint and a timestamp constraint are active and both are satisfied ($\text{block\_height} > \text{min\_height}$ and $\text{time} > \text{min\_time}$, with $min\_height \geq 0$ and $min\_time \geq 0$), EvaluateSequenceLocks returns true. Both guard clauses evaluate to true, so their conjunction holds.
 
 **Formula** (**F_SequenceTimeEncoding**):
 $$result \leq 33553920$$
 
-The time-based sequence locktime value (in seconds) is bounded by $65535 \times 512 = 33{,}553{,}920$ seconds. Under $value \leq 65535$ (from the 16-bit mask), $result = value \times 512 \leq 33{,}553{,}920$.
+The time-based sequence locktime value (in seconds) is bounded by $65535 \times 512 = 33{,}553{,}920$ seconds. Under $0 \leq value \leq 65535$ (from the 16-bit mask), $result = value \times 512 \leq 33{,}553{,}920$.
 
 **Formula** (**F_SequenceLockHeightAdd**):
 $$result \geq -1$$
@@ -2756,7 +2756,7 @@ SIGHASH_SINGLE (output type $type \mathbin{\&} \mathtt{0x03} = \mathtt{0x03}$, i
 **Formula** (**F_TaprootSighashSingleMissingOutput**):
 $$result == false$$
 
-When the output type is 3 and $input\_index \geq n\_outputs$, no Taproot signature hash is produced.
+When $output\_type = 3$, $n\_outputs \geq 0$ and $input\_index \geq n\_outputs$, no Taproot signature hash is produced.
 
 #### 11.2.7 Tapscript Signature Hash (BIP 342)
 
@@ -2794,7 +2794,7 @@ where $ext = \text{TapLeafHash}(v, s) \parallel 0x00 \parallel \text{LE}_{32}(\t
 **Formula** (**F_TapscriptSighashSingleMissingOutput**):
 $$result == false$$
 
-When the output type is 3 and $input\_index \geq n\_outputs$, no tapscript signature hash is produced.
+When $output\_type = 3$, $n\_outputs \geq 0$ and $input\_index \geq n\_outputs$, no tapscript signature hash is produced.
 
 #### 11.2.8 Tapscript Opcodes and SigOp Counting (BIP 342)
 
@@ -2968,7 +2968,7 @@ Distance below the 100-byte maximum for a valid coinbase scriptSig: $result = 10
 **Formula** (**F_StackSizeSafe**):
 $$result \geq 0$$
 
-Stack headroom before the 1000-item limit: $result = 999 - depth \geq 0$ when $depth < 1000$.
+Stack headroom before the 1000-item limit: $result = 999 - depth \geq 0$ when $0 \leq depth < 1000$.
 
 **Formula** (**F_StackCombinedSafe**):
 $$result \geq 0$$
