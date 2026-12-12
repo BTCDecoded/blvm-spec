@@ -1,8 +1,8 @@
 {
-  "version": "0.0.0-dev+6a7eb46",
-  "git_describe": "6a7eb46",
-  "sha": "6a7eb46c83253eac79e5476b69742cdc40662f99",
-  "ref": "feat/spec-tiers",
+  "version": "0.0.0-dev+ba516cb",
+  "git_describe": "ba516cb",
+  "sha": "ba516cb4eda6063b87e5006462694e26c70910f8",
+  "ref": "main",
   "content_sha256": "3cf451cfa91f9adfe4bdde0e01112d4c52cddbb9bb67793566a0b101f13ce58b",
-  "generated_at": "2026-12-12T01:42:36.433Z"
+  "generated_at": "2026-12-12T02:09:07.135Z"
 }
