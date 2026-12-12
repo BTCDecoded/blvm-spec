@@ -67,12 +67,12 @@ Original Orange Paper section numbers are preserved verbatim so cross-references
 | 13.3.3 | `PROTOCOL.md` | Resource Limit Enforcement | high |
 | 13.3.4 | `PROTOCOL.md` | Parser Determinism | high |
 
-## Canonical Core-Alignment Updates Included Below
+## Canonical Clarifications Included Below
 
-- **Section 5.3.2 (`ConnectBlock`)**: Updated to include non-empty block/single coinbase, merkle root and CVE-2012-2459 mutation check, block weight (`4,000,000`), block sigop cost (`80,000`), active BIP checks, relative sequence locks, and SegWit witness commitment validation.
-- **Section 11.3 (`Chain Reorganization`, pulled from `ARCHITECTURE.md` and cross-referenced from `PROTOCOL.md` 5.3)**: Fixed to select the **valid** chain with strictly greater cumulative work (`FindMostWorkChain`, `bitcoin-core/src/validation.cpp:3116`).
-- **Section 13.3.3 (`Resource Limit Enforcement`)**: Clarified that the 1,000,000-byte transaction limit applies to **non-witness (stripped)** serialized size (`bitcoin-core/src/consensus/tx_check.cpp:18`).
-- **Section 5.4.5 (`DecodeCScriptNum`)**: Added explicit 4-byte default (`bitcoin-core/src/script/script.h:243`) and 5-byte `OP_CHECKLOCKTIMEVERIFY`/`OP_CHECKSEQUENCEVERIFY` `CScriptNum` limits (`bitcoin-core/src/script/interpreter.cpp:544, 574`).
+- **Section 5.3.2 (`ConnectBlock`)**: Includes non-empty block/single coinbase, merkle root and CVE-2012-2459 mutation check, block weight (`4,000,000`), block sigop cost (`80,000`), active BIP checks, relative sequence locks, and `ValidateBlockWitnessCommitment(b)`.
+- **Section 11.3 (`Chain Reorganization`, pulled from `ARCHITECTURE.md` and cross-referenced from `PROTOCOL.md` 5.3)**: Selects the **valid** chain with strictly greater cumulative proof-of-work.
+- **Section 13.3.3 (`Resource Limit Enforcement`)**: The 1,000,000-byte transaction limit applies to **non-witness (stripped)** serialized size.
+- **Section 5.4.5 (`DecodeCScriptNum`)**: General numeric script opcodes enforce a 4-byte maximum (`L_num_default = 4`), while `OP_CHECKLOCKTIMEVERIFY` and `OP_CHECKSEQUENCEVERIFY` allow 5-byte operands (`L_num_locktime = 5`).
 
 #### 2.2.1 Networks and Parameters
 
@@ -873,7 +873,7 @@ Where:
 #### 5.2.6 Script Flag Exceptions
 
 *Source: `PROTOCOL.md` section 5.2.6 | Tier: T1 | Confidence: high*
-*Editorial note: Mainnet block exceptions are T1; testnet exception is T2; per-tx GetBlockScriptFlags helper is not the connect path.*
+*Editorial note: Mainnet block exceptions are T1; testnet exception is T2; per-tx BlockScriptFlags helper is not the connect path.*
 
 Some blocks use different script verification flags than the default (historical BIP16 and Taproot activation exceptions).
 
@@ -924,7 +924,7 @@ For block $b = (h, txs)$ with UTXO set $us$ at height $height$:
 #### 5.3.1 Header Validation
 
 *Source: `PROTOCOL.md` section 5.3.1 | Tier: T1 | Confidence: high*
-*Editorial note: Resolved by Josh: H03 redundancy note and H04 local NodeClock::now() updated in PROTOCOL.md 5.3.1.*
+*Editorial note: Resolved by Josh: H03 redundancy note and H04 local local_time updated in PROTOCOL.md 5.3.1.*
 
 **ValidBlockHeader**: $\mathcal{H} \times \mathbb{N} \times \mathcal{C} \rightarrow \{\text{true}, \text{false}\}$
 
@@ -934,8 +934,8 @@ For block $b = (h, txs)$ with UTXO set $us$ at height $height$:
 |------|-----------|----------------|
 | H01: Version before BIP34 | no minimum; version 0 is valid | `check_bip90` (§5.4.4) |
 | H02: Height-dependent version (BIP90) | $h.\text{version} \geq \text{MinVersion}(height)$ | `check_bip90` (§5.4.4) |
-| H03: Non-zero timestamp | $h.\text{timestamp} \neq 0$ (redundant on mainnet at height $\geq 1$, where H05 implies $h.\text{timestamp} > 1{,}231{,}006{,}505 > 0$; Bitcoin Core has no standalone zero-timestamp check) | `validate_block_header` |
-| H04: Timestamp within window | $h.\text{timestamp} \leq ctx.\text{local\_time} + \text{MAX\_FUTURE\_BLOCK\_TIME}$ (Bitcoin Core v27+ compares against local system wall clock `NodeClock::now()`, not peer-adjusted network time) | `validate_block_header` |
+| H03: Non-zero timestamp | $h.\text{timestamp} \neq 0$ (redundant on mainnet at height $\geq 1$, where H05 implies $h.\text{timestamp} > 1{,}231{,}006{,}505 > 0$) | `validate_block_header` |
+| H04: Timestamp within window | $h.\text{timestamp} \leq ctx.\text{local\_time} + \text{MAX\_FUTURE\_BLOCK\_TIME}$ (compared against the node's local wall-clock time, not peer-adjusted time) | `validate_block_header` |
 | H05: Timestamp after MTP | $h.\text{timestamp} > \text{MedianTimePast}(\text{recent headers})$ | `validate_block_header` |
 | H06: Non-zero bits | $h.\text{bits} \neq 0$ | `validate_block_header` |
 | H07: Proof of work | $h.\text{bits} = \text{NextRequiredBits}$, and $\text{SHA256}(\text{SHA256}(\text{serialize}(h))) \leq \text{ExpandTarget}(h.\text{bits})$. The compact target is not negative, zero, or an overflow. The chain limit is that bits comparison. `check_proof_of_work` does not repeat it | `next_required_bits`, `check_proof_of_work` (§7.1, §7.2) |
@@ -1017,7 +1017,7 @@ $$\text{ConnectBlock}(b = (h, txs), us, \text{height}) = \begin{cases}
 (\text{invalid}, us) & \text{if } \text{CalculateBlockWeight}(b) > W_{max} \lor \text{BlockSigOpCost}(b, us) > S_{max} \\
 (\text{invalid}, us) & \text{if } \exists tx \in txs : \neg\text{CheckFinalTx}(tx, \text{height}, \text{time}) \\
 (\text{invalid}, us) & \text{if } \neg\text{ActiveBIPChecks}(b, us, \text{height}) \lor \neg\text{EvaluateSequenceLocks}(b, us, \text{height}) \\
-(\text{invalid}, us) & \text{if SegWit active and } \neg\text{CheckWitnessMalleation}(b) \\
+(\text{invalid}, us) & \text{if SegWit active and } \neg\text{ValidateBlockWitnessCommitment}(b) \\
 (\text{invalid}, us) & \text{if } \exists tx \in txs : \text{CheckTransaction}(tx) \neq \text{valid} \\
 (\text{invalid}, us) & \text{if } \exists tx \in txs : \text{CheckTxInputs}(tx, us, \text{height}) = (\text{invalid}, \cdot) \\
 (\text{invalid}, us) & \text{if } \exists tx \in txs : \neg\text{VerifyScripts}(tx, us, \text{height}) \\
@@ -1045,9 +1045,9 @@ us \cup \{(tx.\text{id}, i) \mapsto tx.\text{outputs}[i] : \text{output } i \tex
 #### 5.3.3 ConnectBlock Pipeline
 
 *Source: `PROTOCOL.md` section 5.3.3 | Tier: T1 | Confidence: high*
-*Editorial note: Resolved by Josh: ConnectBlock pipeline cleaned up (active mainnet BIPs separated from inactive BIP54; assume-valid marked optional T5; witness commitment aligned with Core).*
+*Editorial note: Resolved by Josh: ConnectBlock pipeline cleaned up (active mainnet BIPs separated from inactive BIP54; assume-valid marked optional T5; witness commitment aligned with mainnet consensus).*
 
-Normative block connection order (implementation-neutral summary; see TIERS.md for BIP54 exclusion and Core deltas):
+Normative block connection order (implementation-neutral summary; see TIERS.md for tier boundaries):
 
 1. CheckFinalTx($tx$, height, time) for every transaction (a non-final transaction is invalid before later checks)
 2. Header checks inside connect: H03-H06 (`validate_block_header`; H04 and H05 only with a time context), H01 and H02 (`check_bip90`), and H07 (`check_proof_of_work`, plus `next_required_bits` when ancestors are supplied). H08 runs before connect
@@ -1311,9 +1311,9 @@ $$\text{DecodeCScriptNum}(bytes) = \begin{cases}
 
 Where $\text{DecodeLittleEndian}(bytes)$ decodes bytes as a minimal little-endian signed integer.
 
-**CScriptNum Operand Width Limits (Consensus, Tier 1):**
-- **Default script numeric opcodes** (`OP_ADD`, `OP_SUB`, `OP_PICK`, `OP_CHECKMULTISIG`, etc.): maximum 4 bytes (`nDefaultMaxNumSize = 4`, signed range $[-2^{31}+1, 2^{31}-1]$). Operands longer than 4 bytes fail script execution.
-- **Locktime opcodes** (`OP_CHECKLOCKTIMEVERIFY` and `OP_CHECKSEQUENCEVERIFY`): maximum 5 bytes (`nMaxNumSize = 5`, allowing unsigned 32-bit locktime and sequence values up to $2^{32}-1$ without sign-bit overflow). Operands longer than 5 bytes fail script execution.
+**Script Integer Operand Width Limits (Consensus, Tier 1):**
+- **Default script numeric opcodes** (`OP_ADD`, `OP_SUB`, `OP_PICK`, `OP_CHECKMULTISIG`, etc.): maximum 4 bytes ($L_{\text{num\_default}} = 4$, signed range $[-2^{31}+1, 2^{31}-1]$). Operands longer than 4 bytes fail script execution.
+- **Locktime opcodes** (`OP_CHECKLOCKTIMEVERIFY` and `OP_CHECKSEQUENCEVERIFY`): maximum 5 bytes ($L_{\text{num\_locktime}} = 5$, allowing unsigned 32-bit locktime and sequence values up to $2^{32}-1$ without sign-bit overflow). Operands longer than 5 bytes fail script execution.
 
 **OP_CHECKMULTISIG Stack Consumption**: OP_CHECKMULTISIG consumes $m + n + 3$ stack elements where:
 1. $m$ signatures
@@ -2353,7 +2353,7 @@ $$\text{ComputeWitnessMerkleRoot}(b, w_1, \ldots, w_n) = \text{ComputeMerkleRoot
 #### 11.1.5 Witness Commitment Validation
 
 *Source: `PROTOCOL.md` section 11.1.5 | Tier: T1 | Confidence: high*
-*Editorial note: Resolved by Josh: aligned with Core CheckWitnessMalleation and F_WitnessCommitmentShape for post-SegWit blocks with a commitment output.*
+*Editorial note: Resolved by Josh: aligned with canonical ValidateBlockWitnessCommitment and F_WitnessCommitmentShape for post-SegWit blocks with a commitment output.*
 
 **ValidateWitnessCommitment**: $\mathcal{TX} \times \mathbb{H} \times \mathcal{W}^* \rightarrow \{\text{true}, \text{false}\}$
 
@@ -2943,7 +2943,7 @@ $$\forall x \in \mathcal{D}: \text{serialize}(x) \text{ is deterministic (same i
 #### 13.3.3 Resource Limit Enforcement
 
 *Source: `PROTOCOL.md` section 13.3.3 | Tier: T1 | Confidence: high*
-*Editorial note: Resolved by Josh: line 4284 clarified to state non-witness (stripped) transaction size.*
+*Editorial note: Resolved by Josh: clarified to state non-witness (stripped) transaction size.*
 
 **Critical Requirement**: DoS protection limits must be enforced deterministically at exact boundaries.
 

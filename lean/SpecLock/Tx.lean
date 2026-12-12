@@ -38,4 +38,16 @@ theorem reject_empty_outputs (tx : Tx) (h : tx.outputCount = 0) :
 theorem outputs_nonnegative (v : Nat) : 0 ≤ v :=
   Nat.zero_le v
 
+/-- Non-witness (stripped) transaction size bound: strippedSize * 4 ≤ 4,000,000 iff strippedSize ≤ 1,000,000 (§13.3.3). -/
+@[spec_lock "PROTOCOL.md#13.3.3#stripped-size"]
+theorem stripped_size_weight_equiv (strippedSize : Nat) :
+    strippedSize * 4 ≤ 4000000 ↔ strippedSize ≤ 1000000 := by
+  omega
+
+theorem stripped_size_boundary_pass : 1000000 * 4 ≤ 4000000 := by
+  decide
+
+theorem stripped_size_boundary_fail : ¬ (1000001 * 4 ≤ 4000000) := by
+  decide
+
 end SpecLock

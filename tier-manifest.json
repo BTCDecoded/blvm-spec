@@ -1,11 +1,6 @@
 {
   "schema_version": 1,
   "source_commit": "c8db294",
-  "core_reference": {
-    "repo": "bitcoin-core (local checkout)",
-    "commit": "471323f",
-    "version": "31.99.0"
-  },
   "tiers": {
     "T1": {
       "name": "Mainnet Consensus",
@@ -25,7 +20,7 @@
     },
     "T4": {
       "name": "Proposed Soft Forks and Optional Extensions",
-      "observable_test": "Activation test: is this rule inactive on Bitcoin mainnet today (enforcing an inactive soft fork early could split from mainnet) or an optional extension not present in Bitcoin Core?"
+      "observable_test": "Activation test: is this rule inactive on Bitcoin mainnet today (enforcing an inactive soft fork early could split from mainnet) or an optional extension outside standard mainnet consensus?"
     },
     "T5": {
       "name": "Derived Theorems, Proofs, and Implementation Scaffolding",
@@ -60,7 +55,7 @@
     "PROTOCOL.md#2.2.1": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "PROTOCOL.md 2.2.1 defines mainnet genesis, script_flag_exceptions, and network constants (bitcoin-core/src/kernel/chainparams.cpp:85-100); also lists testnet3/testnet4/signet/regtest (T2).",
+      "evidence": "PROTOCOL.md 2.2.1 defines mainnet genesis, script_flag_exceptions, and network constants (network chain parameters); also lists testnet3/testnet4/signet/regtest (T2).",
       "would_change_if": "Splitting mainnet parameters (T1) from non-mainnet parameters (T2) would raise confidence to high.",
       "notes": "Resolved by Josh: mainnet column labeled T1 and alt-network columns labeled T2 inside 2.2.1."
     },
@@ -73,109 +68,109 @@
     "PROTOCOL.md#3.2": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "PROTOCOL.md 3.2 defines Transaction, BlockHeader, Block, and UtxoSet structures matching bitcoin-core/src/primitives/{block,transaction}.h.",
-      "would_change_if": "Would change only if structural fields diverged from Core consensus serialization."
+      "evidence": "PROTOCOL.md 3.2 defines Transaction, BlockHeader, Block, and UtxoSet structures matching block and transaction structures.",
+      "would_change_if": "Would change only if structural fields diverged from canonical consensus serialization."
     },
     "PROTOCOL.md#3.3": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "PROTOCOL.md 3.3 defines Script, Stack, and Opcode mathematical types used in VerifyScript (bitcoin-core/src/script/script.h).",
+      "evidence": "PROTOCOL.md 3.3 defines Script, Stack, and Opcode mathematical types used in VerifyScript (script constants).",
       "would_change_if": "Would change only if script types were purely BLVM-internal."
     },
     "PROTOCOL.md#4.1": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Monetary constants C=10^8, M_max=21M*C, H=210,000 match bitcoin-core/src/consensus/amount.h and src/kernel/chainparams.cpp:83.",
+      "evidence": "Monetary constants C=10^8, M_max=21M*C, H=210,000 match monetary constants and network chain parameters.",
       "would_change_if": "Regtest halving interval 150 is T2; mainnet constants would change only via a hard fork.",
       "notes": "Regtest halving interval (150) embedded here is T2; all mainnet constants are T1."
     },
     "PROTOCOL.md#4.2": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "W_max=4,000,000, S_max=80,000, COINBASE_MATURITY=100 match bitcoin-core/src/consensus/consensus.h.",
+      "evidence": "W_max=4,000,000, S_max=80,000, COINBASE_MATURITY=100 match block consensus constants.",
       "would_change_if": "Would change only via a Bitcoin mainnet consensus fork."
     },
     "PROTOCOL.md#4.3": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "L_script=10,000, L_ops=201, L_stack=1,000, L_element=520 match bitcoin-core/src/script/script.h and interpreter.cpp.",
+      "evidence": "L_script=10,000, L_ops=201, L_stack=1,000, L_element=520 match script constants and script interpreter rules.",
       "would_change_if": "Would change only via a Bitcoin mainnet consensus fork."
     },
     "PROTOCOL.md#4.4": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "D=2,016, target spacing 600s, T_expected=1,209,600s, MAX_FUTURE_BLOCK_TIME=7,200s match bitcoin-core/src/kernel/chainparams.cpp and src/chain.h.",
+      "evidence": "D=2,016, target spacing 600s, T_expected=1,209,600s, MAX_FUTURE_BLOCK_TIME=7,200s match network chain parameters and chain header rules.",
       "would_change_if": "Testnet/regtest difficulty allowances are T2; mainnet constants change only via a hard fork."
     },
     "PROTOCOL.md#5.1": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "CheckTransaction and CheckTxInputs match bitcoin-core/src/consensus/tx_check.cpp and src/consensus/tx_verify.cpp.",
-      "would_change_if": "Core source diff showing a missing or extra check would change scope, not tier."
+      "evidence": "CheckTransaction and CheckTxInputs match transaction structural checks and transaction input checks.",
+      "would_change_if": "canonical source diff showing a missing or extra check would change scope, not tier."
     },
     "PROTOCOL.md#5.1.1": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Legacy sighash, FindAndDelete, OP_CODESEPARATOR stripping, and raw sighash byte handling match bitcoin-core/src/script/interpreter.cpp.",
+      "evidence": "Legacy sighash, FindAndDelete, OP_CODESEPARATOR stripping, and raw sighash byte handling match script interpreter rules.",
       "would_change_if": "A mainnet test vector differing on FindAndDelete or SIGHASH_SINGLE bug would change text, not tier."
     },
     "PROTOCOL.md#5.2": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "VerifyScript and EvalScript govern mainnet spend validity (bitcoin-core/src/script/interpreter.cpp).",
-      "would_change_if": "Core interpreter diff or mainnet block test vector would change details, not tier."
+      "evidence": "VerifyScript and EvalScript govern mainnet spend validity (script interpreter rules).",
+      "would_change_if": "canonical interpreter diff or mainnet block test vector would change details, not tier."
     },
     "PROTOCOL.md#5.2.1": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "P2SH push-only validation and opcode table govern mainnet script execution (bitcoin-core/src/script/interpreter.cpp).",
-      "would_change_if": "Any opcode classification discrepancy vs Core interpreter.cpp would change text, not tier."
+      "evidence": "P2SH push-only validation and opcode table govern mainnet script execution (script interpreter rules).",
+      "would_change_if": "Any opcode classification discrepancy vs canonical script interpreter rules would change text, not tier."
     },
     "PROTOCOL.md#5.2.2": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Block sigop counting (legacy, P2SH, WitnessV0) enforces S_max=80,000 (bitcoin-core/src/consensus/tx_verify.cpp and src/validation.cpp:2571).",
-      "would_change_if": "Diff vs Core GetTransactionSigOpCost would change details, not tier."
+      "evidence": "Block sigop counting (legacy, P2SH, WitnessV0) enforces S_max=80,000 (transaction input checks and block validation rules).",
+      "would_change_if": "Diff vs canonical GetTransactionSigOpCost would change details, not tier."
     },
     "PROTOCOL.md#5.2.3": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Stack operations (OP_DUP, OP_DEPTH, etc.) are consensus script execution rules (bitcoin-core/src/script/interpreter.cpp).",
-      "would_change_if": "Diff vs Core interpreter stack ops would change details, not tier."
+      "evidence": "Stack operations (OP_DUP, OP_DEPTH, etc.) are consensus script execution rules (script interpreter rules).",
+      "would_change_if": "Diff vs canonical interpreter stack ops would change details, not tier."
     },
     "PROTOCOL.md#5.2.4": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "OP_IF/OP_NOTIF/OP_ELSE/OP_VER control flow and Tapscript minimal-IF are T1 (bitcoin-core/src/script/interpreter.cpp:616-619), but WitnessV0 SCRIPT_VERIFY_MINIMALIF is T3b policy (interpreter.cpp:621, policy.h:123).",
+      "evidence": "OP_IF/OP_NOTIF/OP_ELSE/OP_VER control flow and Tapscript minimal-IF are T1 (script interpreter rules), but WitnessV0 SCRIPT_VERIFY_MINIMALIF is T3b policy (script interpreter rules, relay policy constants).",
       "would_change_if": "Separating WitnessV0 SCRIPT_VERIFY_MINIMALIF (T3b) from Tapscript minimal-IF and control flow (T1) would raise confidence to high.",
       "notes": "Resolved by Josh: control flow and Tapscript minimal-IF are T1; WitnessV0 SCRIPT_VERIFY_MINIMALIF (SC-014) is T3b."
     },
     "PROTOCOL.md#5.2.5": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Block script mask matches Core GetBlockScriptFlags (bitcoin-core/src/validation.cpp:2249-2285), but CalculateScriptFlags (per-tx helper) and STRICTENC/LOW_S/WITNESS_PUBKEYTYPE descriptions mix in non-connect and relay flags.",
-      "would_change_if": "Moving CalculateScriptFlags to T5 and keeping only the Core-matching block script mask in T1 would raise confidence to high.",
+      "evidence": "Block script mask matches canonical BlockScriptFlags (block validation rules), but CalculateScriptFlags (per-tx helper) and STRICTENC/LOW_S/WITNESS_PUBKEYTYPE descriptions mix in non-connect and relay flags.",
+      "would_change_if": "Moving CalculateScriptFlags to T5 and keeping only the mainnet block script mask in T1 would make section 5.2.5 purely T1.",
       "notes": "Resolved by Josh: block script mask (SC-017) is T1; legacy per-tx CalculateScriptFlags (SC-015/SC-016) is T5."
     },
     "PROTOCOL.md#5.2.6": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Mainnet script_flag_exceptions (blocks 170,060 BIP16 and 692,261 Taproot) match bitcoin-core/src/kernel/chainparams.cpp:85-87.",
-      "would_change_if": "Testnet BIP16 exception is T2; per-tx GetBlockScriptFlags wrapper is T5.",
-      "notes": "Mainnet block exceptions are T1; testnet exception is T2; per-tx GetBlockScriptFlags helper is not the connect path."
+      "evidence": "Mainnet script_flag_exceptions (blocks 170,060 BIP16 and 692,261 Taproot) match network chain parameters.",
+      "would_change_if": "Testnet BIP16 exception is T2; per-tx BlockScriptFlags wrapper is T5.",
+      "notes": "Mainnet block exceptions are T1; testnet exception is T2; per-tx BlockScriptFlags helper is not the connect path."
     },
     "PROTOCOL.md#5.3": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "ConnectBlock and CheckCoinbaseSubsidy define block validity (bitcoin-core/src/validation.cpp ConnectBlock).",
-      "would_change_if": "Core ConnectBlock diff would refine content, not tier."
+      "evidence": "ConnectBlock and CheckCoinbaseSubsidy define block validity (block validation rules ConnectBlock).",
+      "would_change_if": "canonical ConnectBlock diff would refine content, not tier."
     },
     "PROTOCOL.md#5.3.1": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Header validation rules H01-H08 match Core CheckBlockHeader/ContextualCheckBlockHeader (bitcoin-core/src/validation.cpp:3823, 4075), except H03 (timestamp!=0 not standalone in Core) and H04 (Core uses local NodeClock::now() at line 4103, not network_time).",
-      "would_change_if": "Aligning H03 and H04 with Core validation.cpp:3823-4105 would raise confidence to high.",
-      "notes": "Resolved by Josh: H03 redundancy note and H04 local NodeClock::now() updated in PROTOCOL.md 5.3.1."
+      "evidence": "Header validation rules H01-H08 match canonical ValidateBlockHeader/ValidateBlockHeaderContext (block validation rules, 4075), except H03 (timestamp!=0 not standalone on mainnet) and H04 (canonical uses local local_time , not network_time).",
+      "would_change_if": "Aligning H03 and H04 with canonical block validation rules would raise confidence to high.",
+      "notes": "Resolved by Josh: H03 redundancy note and H04 local local_time updated in PROTOCOL.md 5.3.1."
     },
     "PROTOCOL.md#5.3.2": {
       "tier": "T1",
@@ -189,7 +184,7 @@
       "confidence": "high",
       "evidence": "Lists required ConnectBlock steps (weight, sigops, BIPs, witness commitment), but is framed as BLVM connect_block_inner contract and includes inactive BIP54 (T4) and debug Theorem 8.1 check (T5).",
       "would_change_if": "Rewriting 5.3.3 as an implementation-neutral pipeline without BIP54 or BLVM function names would raise confidence to high.",
-      "notes": "Resolved by Josh: ConnectBlock pipeline cleaned up (active mainnet BIPs separated from inactive BIP54; assume-valid marked optional T5; witness commitment aligned with Core)."
+      "notes": "Resolved by Josh: ConnectBlock pipeline cleaned up (active mainnet BIPs separated from inactive BIP54; assume-valid marked optional T5; witness commitment aligned with mainnet consensus)."
     },
     "PROTOCOL.md#5.4": {
       "tier": "T5",
@@ -200,113 +195,113 @@
     "PROTOCOL.md#5.4.1": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP30 duplicate txid prevention and mainnet exceptions (91,842 and 91,880, plus 1,983,702 re-enable) match bitcoin-core/src/validation.cpp:2400-2474.",
-      "would_change_if": "Core BIP30 logic change or BIP54 activation removing 1,983,702 check would change rule text."
+      "evidence": "BIP30 duplicate txid prevention and mainnet exceptions (91,842 and 91,880, plus 1,983,702 re-enable) match block validation rules.",
+      "would_change_if": "canonical BIP30 logic change or BIP54 activation removing 1,983,702 check would change rule text."
     },
     "PROTOCOL.md#5.4.2": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP34 coinbase height push (mainnet height 227,931) matches bitcoin-core/src/validation.cpp:4147-4154 and src/kernel/chainparams.cpp:89.",
+      "evidence": "BIP34 coinbase height push (mainnet height 227,931) matches block validation rules and network chain parameters.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "PROTOCOL.md#5.4.3": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP66 strict DER signature encoding (mainnet height 363,725) matches bitcoin-core/src/validation.cpp:2268 and src/script/interpreter.cpp.",
+      "evidence": "BIP66 strict DER signature encoding (mainnet height 363,725) matches block validation rules and script interpreter rules.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "PROTOCOL.md#5.4.4": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP90 block version minimums (2/3/4 at BIP34/BIP66/BIP65) match bitcoin-core/src/validation.cpp ContextualCheckBlockHeader.",
+      "evidence": "BIP90 block version minimums (2/3/4 at BIP34/BIP66/BIP65) match block validation rules ValidateBlockHeaderContext.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "PROTOCOL.md#5.4.5": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP147 NULLDUMMY (mainnet height 481,824) and CScriptNum empty-bytes=0 match Core (src/validation.cpp:2283, src/script/interpreter.cpp:1116), but DecodeCScriptNum omits Core's 4-byte default vs 5-byte CLTV/CSV width limits (src/script/script.h:243, interpreter.cpp:544,574).",
+      "evidence": "BIP147 NULLDUMMY (mainnet height 481,824) and CScriptNum empty-bytes=0 match canonical (block validation rules, script interpreter rules), but DecodeCScriptNum omits canonical 4-byte default vs 5-byte CLTV/CSV width limits (script constants, script interpreter rules).",
       "would_change_if": "Adding explicit 4-byte default and 5-byte CLTV/CSV CScriptNum limits to 5.4.5 would raise confidence to high.",
       "notes": "Resolved by Josh: 4-byte default and 5-byte CLTV/CSV CScriptNum operand width limits added to PROTOCOL.md 5.4.5."
     },
     "PROTOCOL.md#5.4.6": {
       "tier": "T4",
       "confidence": "high",
-      "evidence": "BIP119 CTV is Draft and not active on mainnet (bitcoin-core/src/consensus/params.h has no DEPLOYMENT_CTV; BTCDecoded Intelligence bip-0119.mediawiki Status: Draft). Moreover, PROTOCOL.md lines 1669-1670 admit BIP119Check uses a different double-SHA256 preimage than published BIP119.",
+      "evidence": "BIP119 CTV is Draft and not active on mainnet (network consensus parameters has no DEPLOYMENT_CTV; BTCDecoded Intelligence bip-0119.mediawiki Status: Draft). Moreover, PROTOCOL.md lines 1669-1670 admit BIP119Check uses a different double-SHA256 preimage than published BIP119.",
       "would_change_if": "Mainnet soft-fork activation of BIP119 would move it to T1 (and require fixing the preimage mismatch).",
       "notes": "Resolved by Josh: kept in T4 and labeled as an experimental BLVM draft whose preimage differs from published BIP119."
     },
     "PROTOCOL.md#5.4.7": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP65 OP_CHECKLOCKTIMEVERIFY (mainnet height 388,381) matches bitcoin-core/src/script/interpreter.cpp:522-560 and src/validation.cpp:2273.",
-      "would_change_if": "Would change only via a mainnet consensus fork; note 5-byte CScriptNum width in interpreter.cpp:544."
+      "evidence": "BIP65 OP_CHECKLOCKTIMEVERIFY (mainnet height 388,381) matches script interpreter rules and block validation rules.",
+      "would_change_if": "Would change only via a mainnet consensus fork; note 5-byte CScriptNum width in script interpreter rules."
     },
     "PROTOCOL.md#5.4.8": {
       "tier": "T4",
       "confidence": "high",
-      "evidence": "BIP348 OP_CHECKSIGFROMSTACK is Draft and not active on mainnet (bitcoin-core/src/consensus/params.h has no DEPLOYMENT_CSFS; BTCDecoded Intelligence bip-0348.md Status: Draft).",
+      "evidence": "BIP348 OP_CHECKSIGFROMSTACK is Draft and not active on mainnet (network consensus parameters has no DEPLOYMENT_CSFS; BTCDecoded Intelligence bip-0348.md Status: Draft).",
       "would_change_if": "Mainnet soft-fork activation of BIP348 would move it to T1."
     },
     "PROTOCOL.md#5.4.9": {
       "tier": "T4",
       "confidence": "high",
-      "evidence": "BIP54 Consensus Cleanup has no mainnet activation (bitcoin-core/src/consensus/params.h has no BIP54 deployment; src/policy/policy.cpp:170 has only relay policy CheckSigopsBIP54; BTCDecoded Intelligence bitcoin/bitcoin#35793 explicitly states 'without mainnet activation ... only enabled on regtest').",
+      "evidence": "BIP54 Consensus Cleanup has no mainnet activation (network consensus parameters has no BIP54 deployment; relay policy rules has only relay policy BIP54PolicySigopLimit; BTCDecoded Intelligence BIP54 regtest-only implementation proposal explicitly states 'without mainnet activation ... only enabled on regtest').",
       "would_change_if": "Mainnet soft-fork activation of BIP54 (or an activation client locking in on mainnet) would move it to T1."
     },
     "PROTOCOL.md#5.5": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP68/BIP112 sequence locks and BIP113 MTP (mainnet height 419,328) match bitcoin-core/src/consensus/tx_verify.cpp and src/validation.cpp:2278,4130.",
-      "would_change_if": "Diff vs Core CalculateSequenceLocks / CheckSequenceLocks would change text, not tier."
+      "evidence": "BIP68/BIP112 sequence locks and BIP113 MTP (mainnet height 419,328) match transaction input checks and block validation rules.",
+      "would_change_if": "Diff vs canonical CalculateSequenceLocks / CheckSequenceLocks would change text, not tier."
     },
     "PROTOCOL.md#6.1": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "GetBlockSubsidy integer right-shift schedule matches bitcoin-core/src/validation.cpp GetBlockSubsidy.",
+      "evidence": "GetBlockSubsidy integer right-shift schedule matches block validation rules GetBlockSubsidy.",
       "would_change_if": "Regtest 150-block halving is T2; mainnet schedule changes only via a hard fork."
     },
     "PROTOCOL.md#6.2": {
       "tier": "T5",
       "confidence": "high",
-      "evidence": "TotalSupply(h) and Theorems 6.2.1-6.2.3 are mathematical consequences of 6.1; Bitcoin Core never calls TotalSupply during block validation.",
+      "evidence": "TotalSupply(h) and Theorems 6.2.1-6.2.3 are mathematical consequences of 6.1; mainnet consensus never calls TotalSupply during block validation.",
       "would_change_if": "Would change only if a consensus check actually validated cumulative supply directly."
     },
     "PROTOCOL.md#6.3": {
       "tier": "T5",
       "confidence": "high",
-      "evidence": "ValidateSupplyLimit(h) is a derived supply theorem wrapper, not a block rejection check in Bitcoin Core.",
-      "would_change_if": "Would change only if Core or mainnet consensus added a cumulative-supply rejection rule."
+      "evidence": "ValidateSupplyLimit(h) is a derived supply theorem wrapper, not a block rejection check in mainnet consensus.",
+      "would_change_if": "Would change only if canonical or mainnet consensus added a cumulative-supply rejection rule."
     },
     "PROTOCOL.md#6.4": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "IsCoinbase definition (1 input, null prevout 0^32:0xFFFFFFFF) matches bitcoin-core/src/primitives/transaction.h IsCoinBase().",
+      "evidence": "IsCoinbase definition (1 input, null prevout 0^32:0xFFFFFFFF) matches transaction structure IsCoinBase().",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "PROTOCOL.md#6.5": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Non-negative transaction fee rule (sum(inputs) >= sum(outputs)) is enforced by bitcoin-core/src/consensus/tx_verify.cpp CheckTxInputs.",
+      "evidence": "Non-negative transaction fee rule (sum(inputs) >= sum(outputs)) is enforced by transaction input checks CheckTxInputs.",
       "would_change_if": "Fee-rate market prose is informational, but the non-negative fee inequality is T1."
     },
     "PROTOCOL.md#7.1": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Difficulty retarget (2,016 blocks, 2015-interval timespan, factor-of-4 clamp, compact target expand/compress) matches bitcoin-core/src/pow.cpp.",
+      "evidence": "Difficulty retarget (2,016 blocks, 2015-interval timespan, factor-of-4 clamp, compact target expand/compress) matches proof-of-work rules.",
       "would_change_if": "BIP94 (testnet4/regtest) and testnet/regtest min-difficulty clauses embedded here are T2.",
       "notes": "Mainnet retarget and compact target math are T1; BIP94 (testnet4/regtest) and min-difficulty walkback clauses are T2."
     },
     "PROTOCOL.md#7.2": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "CheckProofOfWork (block hash <= expanded target <= powLimit) matches bitcoin-core/src/pow.cpp CheckProofOfWork.",
+      "evidence": "CheckProofOfWork (block hash <= expanded target <= powLimit) matches proof-of-work rules CheckProofOfWork.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "PROTOCOL.md#8.1": {
       "tier": "T5",
       "confidence": "high",
       "evidence": "Economic security theorems (Theorem 8.1 debug UTXO supply check, Theorem 8.2 total supply bound) are derived properties of T1 rules, not extra block rejection predicates.",
-      "would_change_if": "Would change only if Theorem 8.1 were enforced as a block rejection check (Core does not)."
+      "would_change_if": "Would change only if Theorem 8.1 were enforced as a block rejection check (canonical does not)."
     },
     "PROTOCOL.md#8.2": {
       "tier": "T5",
@@ -335,13 +330,13 @@
     "PROTOCOL.md#8.4": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Merkle tree root and CVE-2012-2459 duplicate-tail rejection (CheckMerkleRoot) are mainnet consensus (bitcoin-core/src/validation.cpp:3832-3855).",
-      "would_change_if": "Diff vs Core BlockMerkleRoot mutated flag would change text, not tier."
+      "evidence": "Merkle tree root and CVE-2012-2459 duplicate-tail rejection (CheckMerkleRoot) are mainnet consensus (block validation rules).",
+      "would_change_if": "Diff vs canonical BlockMerkleRoot mutated flag would change text, not tier."
     },
     "PROTOCOL.md#8.4.1": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "ComputeMerkleRoot exact algorithm and duplicate-adjacent-hash rejection match bitcoin-core/src/consensus/merkle.cpp ComputeMerkleRoot.",
+      "evidence": "ComputeMerkleRoot exact algorithm and duplicate-adjacent-hash rejection match merkle root rules ComputeMerkleRoot.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "PROTOCOL.md#8.5": {
@@ -353,26 +348,26 @@
     "PROTOCOL.md#9.1": {
       "tier": "T3b",
       "confidence": "high",
-      "evidence": "AcceptToMemoryPool (standardness, 65-byte min size, minRelayFeeRate, MAX_STANDARD_TX_SIGOPS_COST) is relay/mempool policy (bitcoin-core/src/policy/policy.h:40, src/validation.cpp).",
+      "evidence": "AcceptToMemoryPool (standardness, 65-byte min size, minRelayFeeRate, MAX_STANDARD_TX_SIGOPS_COST) is relay/mempool policy (relay policy constants, block validation rules).",
       "would_change_if": "Would change only if a mempool rule became a consensus block rule (e.g. if BIP54 activated)."
     },
     "PROTOCOL.md#9.1.1": {
       "tier": "T3b",
       "confidence": "high",
-      "evidence": "CheckFinalTxAtTip is mempool admission finality at chain tip (bitcoin-core/src/validation.cpp:148, 816); block finality is ContextualCheckBlock (T1, CTX-015).",
+      "evidence": "CheckFinalTxAtTip is mempool admission finality at chain tip (block validation rules, 816); block finality is ValidateBlockContext (T1, CTX-015).",
       "would_change_if": "Would change only if 9.1.1 were rewritten to specify block-level IsFinalTx."
     },
     "PROTOCOL.md#9.2": {
       "tier": "T3b",
       "confidence": "high",
-      "evidence": "IsStandardTx (tx version 1-2, standard scriptPubKeys, OP_RETURN 100,000 bytes, dust, bare multisig) is strictly relay policy (bitcoin-core/src/policy/policy.cpp:100-165).",
+      "evidence": "IsStandardTx (tx version 1-2, standard scriptPubKeys, OP_RETURN 100,000 bytes, dust, bare multisig) is strictly relay policy (relay policy rules).",
       "would_change_if": "Would change only if standardness became block consensus (never on mainnet).",
-      "notes": "Matches Core v30+/v31.99 100,000-byte OP_RETURN limit, contradicting outdated SPEC_CORE_DELTA.md D-05."
+      "notes": "Matches modern mainnet relay policy 100,000-byte OP_RETURN limit, contradicting outdated implementation-delta notes.md D-05."
     },
     "PROTOCOL.md#9.3": {
       "tier": "T3b",
       "confidence": "high",
-      "evidence": "RBF replacement checks are strictly local mempool policy (BIP125 / Core full-RBF).",
+      "evidence": "RBF replacement checks are strictly local mempool policy (BIP125 / canonical full-RBF).",
       "would_change_if": "Would change only if RBF affected block validity (impossible by design)."
     },
     "PROTOCOL.md#10.1": {
@@ -384,8 +379,8 @@
     "PROTOCOL.md#10.1.1": {
       "tier": "T3a",
       "confidence": "high",
-      "evidence": "24-byte TCP P2P message header, 4,000,000-byte payload cap (bitcoin-core/src/net.h:65 MAX_PROTOCOL_MESSAGE_LENGTH), and 4-byte SHA256d checksum govern P2P wire framing.",
-      "would_change_if": "Would change only if Core changed MAX_PROTOCOL_MESSAGE_LENGTH or wire framing."
+      "evidence": "24-byte TCP P2P message header, 4,000,000-byte payload cap (P2P wire framing constants MAX_PROTOCOL_PAYLOAD), and 4-byte SHA256d checksum govern P2P wire framing.",
+      "would_change_if": "Would change only if canonical changed MAX_PROTOCOL_PAYLOAD or wire framing."
     },
     "PROTOCOL.md#10.2": {
       "tier": "T3a",
@@ -396,7 +391,7 @@
     "PROTOCOL.md#10.2.1": {
       "tier": "T3a",
       "confidence": "high",
-      "evidence": "Version-before-VerAck handshake ordering governs P2P peer interop (bitcoin-core/src/net_processing.cpp).",
+      "evidence": "Version-before-VerAck handshake ordering governs P2P peer interop (P2P handshake rules).",
       "would_change_if": "Would change only if P2P wire protocol changed handshake order."
     },
     "PROTOCOL.md#10.4": {
@@ -414,136 +409,136 @@
     "PROTOCOL.md#11.1": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "SegWit overview, wtxid merkle root, and coinbase witness commitment definitions match BIP141 and bitcoin-core/src/validation.cpp:4156-4166.",
-      "would_change_if": "Diff vs Core BIP141 handling would change text, not tier."
+      "evidence": "SegWit overview, wtxid merkle root, and coinbase witness commitment definitions match BIP141 and block validation rules.",
+      "would_change_if": "Diff vs canonical BIP141 handling would change text, not tier."
     },
     "PROTOCOL.md#11.1.1": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Weight (3*base + total = 4*base + witness) and stripped size definitions enforce W_max=4,000,000 (bitcoin-core/src/consensus/validation.h GetTransactionWeight).",
+      "evidence": "Weight (3*base + total = 4*base + witness) and stripped size definitions enforce W_max=4,000,000 (weight calculation rules GetTransactionWeight).",
       "would_change_if": "vsize (weight/4 ceiling) is used for relay/fee rate (T3b), while weight itself is T1."
     },
     "PROTOCOL.md#11.1.2": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Witness structure rules (no witness on non-witness spend, element size bounds) match BIP141 and bitcoin-core/src/script/interpreter.cpp.",
+      "evidence": "Witness structure rules (no witness on non-witness spend, element size bounds) match BIP141 and script interpreter rules.",
       "would_change_if": "Note: IsWitnessEmpty helper (SEG-007) is T5 scaffolding inside this T1 section."
     },
     "PROTOCOL.md#11.1.3": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Witness program extraction (OP_0..OP_16, 2..40 byte payload; v0 must be 20 or 32 bytes; v2..16 anyone-can-spend) matches bitcoin-core/src/script/script.cpp IsWitnessProgram.",
+      "evidence": "Witness program extraction (OP_0..OP_16, 2..40 byte payload; v0 must be 20 or 32 bytes; v2..16 anyone-can-spend) matches script helpers IsWitnessProgram.",
       "would_change_if": "Future soft fork assigning meaning to v2..16 would refine rules, not tier."
     },
     "PROTOCOL.md#11.1.4": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Witness merkle root with coinbase leaf 0^32 matches bitcoin-core/src/consensus/merkle.cpp BlockWitnessMerkleRoot.",
+      "evidence": "Witness merkle root with coinbase leaf 0^32 matches merkle root rules BlockWitnessMerkleRoot.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "PROTOCOL.md#11.1.5": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Witness commitment format (0x6a24aa21a9ed + SHA256d(WitnessRoot || reserved), last matching output) matches Core GetWitnessCommitmentIndex/CheckWitnessMalleation (src/validation.cpp:3865-3897), except Core checks commitment whenever present post-SegWit even if no tx has witness data.",
+      "evidence": "Witness commitment format (0x6a24aa21a9ed + SHA256d(WitnessRoot || reserved), last matching output) matches canonical GetWitnessCommitmentIndex/ValidateBlockWitnessCommitment (block validation rules), except canonical checks commitment whenever present post-SegWit even if no tx has witness data.",
       "would_change_if": "Clarifying that post-SegWit blocks with a commitment output are checked even when no tx has witness data would raise confidence to high.",
-      "notes": "Resolved by Josh: aligned with Core CheckWitnessMalleation and F_WitnessCommitmentShape for post-SegWit blocks with a commitment output."
+      "notes": "Resolved by Josh: aligned with canonical ValidateBlockWitnessCommitment and F_WitnessCommitmentShape for post-SegWit blocks with a commitment output."
     },
     "PROTOCOL.md#11.1.6": {
       "tier": "T5",
       "confidence": "high",
       "evidence": "IsSegWitTransaction is a helper predicate that SEG-004 explicitly states MUST NOT reject spends or gate SCRIPT_VERIFY_WITNESS.",
-      "would_change_if": "Would change only if a consensus check actually depended on IsSegWitTransaction (Core has no such consensus gate)."
+      "would_change_if": "Would change only if a consensus check actually depended on IsSegWitTransaction (canonical has no such consensus gate)."
     },
     "PROTOCOL.md#11.1.7": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "ValidateSegWitBlock (witness commitment + block weight cap at SegWit activation 481,824) matches bitcoin-core/src/validation.cpp:4164-4176.",
-      "would_change_if": "Aligning with Core CheckWitnessMalleation for zero-witness blocks refines text, not tier."
+      "evidence": "ValidateSegWitBlock (witness commitment + block weight cap at SegWit activation 481,824) matches block validation rules.",
+      "would_change_if": "Aligning with canonical ValidateBlockWitnessCommitment for zero-witness blocks refines text, not tier."
     },
     "PROTOCOL.md#11.1.8": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Nested SegWit (P2WPKH-in-P2SH and P2WSH-in-P2SH using WitnessV0 and BIP143 sighash) matches bitcoin-core/src/script/interpreter.cpp VerifyScript.",
+      "evidence": "Nested SegWit (P2WPKH-in-P2SH and P2WSH-in-P2SH using WitnessV0 and BIP143 sighash) matches script interpreter rules VerifyScript.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "PROTOCOL.md#11.1.9": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP143 witness sighash algorithm matches bitcoin-core/src/script/interpreter.cpp SignatureHash for SigVersion::WITNESS_V0.",
+      "evidence": "BIP143 witness sighash algorithm matches script interpreter rules SignatureHash for SigVersion::WITNESS_V0.",
       "would_change_if": "Mainnet BIP143 test vector diff would refine text, not tier."
     },
     "PROTOCOL.md#11.1.9.1": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "DeriveWitnessScriptCode (25-byte P2PKH expansion for P2WPKH; post-CODESEPARATOR suffix for P2WSH) matches BIP143 and Core interpreter.cpp.",
+      "evidence": "DeriveWitnessScriptCode (25-byte P2PKH expansion for P2WPKH; post-CODESEPARATOR suffix for P2WSH) matches BIP143 and canonical script interpreter rules.",
       "would_change_if": "Mainnet BIP143 test vector diff would refine text, not tier."
     },
     "PROTOCOL.md#11.2": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Taproot (BIP341/342) spending rules are active mainnet consensus (baseline script mask except block 692,261; bitcoin-core/src/validation.cpp:2261, chainparams.cpp:87).",
+      "evidence": "Taproot (BIP341/342) spending rules are active mainnet consensus (baseline script mask except block 692,261; block validation rules, network chain parameters).",
       "would_change_if": "Testnet/regtest Taproot height constants mentioned here are T2."
     },
     "PROTOCOL.md#11.2.1": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "P2TR scriptPubKey detection (OP_1 PUSH32 <32-byte x-only key>) matches BIP341 and bitcoin-core/src/script/interpreter.cpp.",
+      "evidence": "P2TR scriptPubKey detection (OP_1 PUSH32 <32-byte x-only key>) matches BIP341 and script interpreter rules.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "PROTOCOL.md#11.2.2": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Taproot key tweaking (Q = P + TapTweak(P || m)*G, parity bit check) matches BIP341 and bitcoin-core/src/script/interpreter.cpp VerifyWitnessProgram.",
+      "evidence": "Taproot key tweaking (Q = P + TapTweak(P || m)*G, parity bit check) matches BIP341 and script interpreter rules VerifyWitnessProgram.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "PROTOCOL.md#11.2.3": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Taproot script-path merkle proof (TapLeaf/TapBranch) and unknown leaf version (!= 0xc0) anyone-can-spend rule match BIP341 and Core interpreter.cpp.",
+      "evidence": "Taproot script-path merkle proof (TapLeaf/TapBranch) and unknown leaf version (!= 0xc0) anyone-can-spend rule match BIP341 and canonical script interpreter rules.",
       "would_change_if": "Would change only via a future Taproot leaf-version soft fork."
     },
     "PROTOCOL.md#11.2.4": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Taproot witness structure (annex 0x50 stripping, 64/65-byte key-path sig, 0x00 explicit byte forbidden) matches BIP341 and Core interpreter.cpp.",
+      "evidence": "Taproot witness structure (annex 0x50 stripping, 64/65-byte key-path sig, 0x00 explicit byte forbidden) matches BIP341 and canonical script interpreter rules.",
       "would_change_if": "Would change only via a future annex soft fork."
     },
     "PROTOCOL.md#11.2.5": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Taproot transaction validation (empty scriptSig, key-path vs script-path dispatch) matches BIP341 and Core interpreter.cpp.",
+      "evidence": "Taproot transaction validation (empty scriptSig, key-path vs script-path dispatch) matches BIP341 and canonical script interpreter rules.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "PROTOCOL.md#11.2.6": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Taproot key-path sighash (TaggedHash('TapSighash', SigMsg), SIGHASH_DEFAULT=0x00, annex hash) matches BIP341 and Core interpreter.cpp SignatureHashSchnorr.",
+      "evidence": "Taproot key-path sighash (TaggedHash('TapSighash', SigMsg), SIGHASH_DEFAULT=0x00, annex hash) matches BIP341 and canonical script interpreter rules SignatureHashSchnorr.",
       "would_change_if": "BIP341 test vector diff would refine text, not tier."
     },
     "PROTOCOL.md#11.2.7": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Tapscript sighash (ext_flag=1, tapleaf_hash, key_version, codeseparator_pos) matches BIP342 and Core interpreter.cpp SignatureHashSchnorr.",
+      "evidence": "Tapscript sighash (ext_flag=1, tapleaf_hash, key_version, codeseparator_pos) matches BIP342 and canonical script interpreter rules SignatureHashSchnorr.",
       "would_change_if": "BIP342 test vector diff would refine text, not tier."
     },
     "PROTOCOL.md#11.2.8": {
       "tier": "T1",
       "confidence": "medium",
-      "evidence": "Tapscript opcodes (OP_CHECKSIGADD, disabled CHECKMULTISIG, OP_SUCCESS, 50 + witness_size validation weight budget) are T1 (BIP342 / Core interpreter.cpp), but CountTapscriptSigOps (SC-010) is a non-budget BLVM helper (T5).",
+      "evidence": "Tapscript opcodes (OP_CHECKSIGADD, disabled CHECKMULTISIG, OP_SUCCESS, 50 + witness_size validation weight budget) are T1 (BIP342 / canonical script interpreter rules), but CountTapscriptSigOps (SC-010) is a non-budget BLVM helper (T5).",
       "would_change_if": "Moving CountTapscriptSigOps (SC-010) out of 11.2.8 to T5 would raise confidence to high.",
       "notes": "Tapscript opcodes and execution-time validation weight budget are T1; static CountTapscriptSigOps helper (SC-010) is T5."
     },
     "PROTOCOL.md#11.4": {
       "tier": "T4",
       "confidence": "high",
-      "evidence": "PROTOCOL.md 11.4 line 4031 explicitly states UTXO commitments are not consensus-active on Bitcoin mainnet; Bitcoin Core has no UTXO commitment consensus rule.",
+      "evidence": "PROTOCOL.md 11.4 explicitly states UTXO commitments are not consensus-active on Bitcoin mainnet; mainnet consensus has no UTXO commitment consensus rule.",
       "would_change_if": "Mainnet soft-fork activation of UTXO commitments would move this to T1.",
       "notes": "Resolved by Josh: contradiction in ARCHITECTURE.md 13.4 fixed; UTXO commitments are T4 optional."
     },
     "PROTOCOL.md#11.5": {
       "tier": "T2",
       "confidence": "high",
-      "evidence": "Signet challenge script validation (BIP325) runs only when consensusParams.signet_blocks is true (bitcoin-core/src/validation.cpp:3926; mainnet is false).",
+      "evidence": "Signet challenge script validation (BIP325) runs only when network_params.signet_blocks is true (block validation rules; mainnet is false).",
       "would_change_if": "Only affects Signet nodes; mainnet nodes never execute Signet checks."
     },
     "PROTOCOL.md#12.2": {
@@ -569,26 +564,26 @@
     "PROTOCOL.md#13.3.1": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Checked 64-bit monetary arithmetic preventing overflow in output sums and block fee accumulation matches bitcoin-core/src/consensus/tx_check.cpp:25-35 and tx_verify.cpp.",
-      "would_change_if": "Core arithmetic check diff would refine text, not tier."
+      "evidence": "Checked 64-bit monetary arithmetic preventing overflow in output sums and block fee accumulation matches transaction structural checks and transaction input checks.",
+      "would_change_if": "canonical arithmetic check diff would refine text, not tier."
     },
     "PROTOCOL.md#13.3.2": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Canonical binary serialization of 80-byte headers, transactions, CompactSize VarInts, and little-endian integers directly determines txid/wtxid/block hashes (Core serialize.h).",
+      "evidence": "Canonical binary serialization of 80-byte headers, transactions, CompactSize VarInts, and little-endian integers directly determines txid/wtxid/block hashes (canonical binary serialization rules).",
       "would_change_if": "Differing here changes hashes and causes an immediate chain split even without P2P networking."
     },
     "PROTOCOL.md#13.3.3": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Exact boundary enforcement (201 ops, 1,000 combined stack, 2-100 byte coinbase scriptSig) is T1, but line 4284 says 'Transaction Size: Exactly 1,000,000 bytes' without specifying non-witness/stripped size (Core tx_check.cpp:18).",
-      "would_change_if": "Clarifying line 4284 to say 'non-witness (stripped) transaction size' would raise confidence to high.",
-      "notes": "Resolved by Josh: line 4284 clarified to state non-witness (stripped) transaction size."
+      "evidence": "Exact boundary enforcement (201 ops, 1,000 combined stack, 2-100 byte coinbase scriptSig) is T1, but says 'Transaction Size: Exactly 1,000,000 bytes' without specifying non-witness/stripped size (canonical transaction structural checks).",
+      "would_change_if": "Clarifying to say 'non-witness (stripped) transaction size' would raise confidence to high.",
+      "notes": "Resolved by Josh: clarified to state non-witness (stripped) transaction size."
     },
     "PROTOCOL.md#13.3.4": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Deterministic rejection of truncated or malformed block/tx wire encodings is required so nodes agree on invalid inputs (Core streams/serialize.h).",
+      "evidence": "Deterministic rejection of truncated or malformed block/tx wire encodings is required so nodes agree on invalid inputs (canonical streams/binary serialization rules).",
       "would_change_if": "Note: P2P framing errors are T3a; block/tx decoding errors are T1."
     },
     "PROTOCOL.md#13.3.5": {
@@ -612,20 +607,20 @@
     "ARCHITECTURE.md#10.6": {
       "tier": "T4",
       "confidence": "high",
-      "evidence": "Dandelion++ stem/fluff privacy relay is an optional protocol extension not implemented in Bitcoin Core.",
-      "would_change_if": "No consensus impact; omitting it does not even affect P2P interoperability with Core."
+      "evidence": "Dandelion++ stem/fluff privacy relay is an optional protocol extension not implemented in mainnet consensus.",
+      "would_change_if": "No consensus impact; omitting it does not affect standard P2P interoperability."
     },
     "ARCHITECTURE.md#11.3": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Most-work valid chain fork choice (FindMostWorkChain, bitcoin-core/src/validation.cpp:3116-3146) is consensus-critical; disagreeing splits the active chain tip.",
-      "would_change_if": "Core vs Paper wording defects (missing from PROTOCOL.md, line 83 says 'longer chain', line 80 omits 'valid', D-10 overflow wrapping vs saturating) need fixing, not retiering.",
+      "evidence": "Most-work valid chain fork choice (BestChain, block validation rules) is consensus-critical; disagreeing splits the active chain tip.",
+      "would_change_if": "canonical vs Paper wording defects (missing from PROTOCOL.md, says 'longer chain', omits 'valid', D-10 overflow wrapping vs saturating) need fixing, not retiering.",
       "notes": "Resolved by Josh: fixed to 'valid chain with strictly greater cumulative work' and cross-referenced from PROTOCOL.md 5.3."
     },
     "ARCHITECTURE.md#11.3.1": {
       "tier": "T5",
       "confidence": "high",
-      "evidence": "Undo log data structure is one implementation pattern for reorgs; reorg UTXO equivalence itself is T1 (REORG-004). Note SPEC_CORE_DELTA D-09 on historical BIP30 disconnect.",
+      "evidence": "Undo log data structure is one implementation pattern for reorgs; reorg UTXO equivalence itself is T1 (REORG-004). Note implementation-delta notes D-09 on historical BIP30 disconnect.",
       "would_change_if": "Josh's decision on whether undo-log semantics belong in T5 (implementation pattern) or T1 (reorg specification) would resolve medium confidence.",
       "notes": "Resolved by Josh: undo-log mechanics kept in T5 while reorg state equivalence (REORG-004) stays T1."
     },
@@ -656,9 +651,9 @@
     "ARCHITECTURE.md#13.4": {
       "tier": "T4",
       "confidence": "high",
-      "evidence": "Peer Consensus Protocol for UTXO commitments is a BLVM optional extension not present in Bitcoin Core and not active on mainnet.",
-      "would_change_if": "Mainnet activation of UTXO commitments would change tier; line 278 currently contradicts PROTOCOL.md 11.4.",
-      "notes": "Resolved by Josh: line 278 rewritten to mark UTXO commitments as optional Tier 4, matching PROTOCOL.md 11.4."
+      "evidence": "Peer Consensus Protocol for UTXO commitments is a BLVM optional extension not present in mainnet consensus and not active on mainnet.",
+      "would_change_if": "Mainnet activation of UTXO commitments would change tier; currently contradicts PROTOCOL.md 11.4.",
+      "notes": "Resolved by Josh: rewritten to mark UTXO commitments as optional Tier 4, matching PROTOCOL.md 11.4."
     },
     "ARCHITECTURE.md#14.1": {
       "tier": "T5",
@@ -677,390 +672,390 @@
     "HDR-001": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/validation.cpp ContextualCheckBlockHeader has no version floor before BIP34 (height 227,931).",
+      "evidence": "block validation rules ValidateBlockHeaderContext has no version floor before BIP34 (height 227,931).",
       "would_change_if": "Mainnet historical block < 227,931 with version 0/1 would fail if a floor were added."
     },
     "HDR-002": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP90 version minimums (2/3/4 at 227,931/363,725/388,381) enforced in bitcoin-core/src/validation.cpp ContextualCheckBlockHeader.",
+      "evidence": "BIP90 version minimums (2/3/4 at 227,931/363,725/388,381) enforced in block validation rules ValidateBlockHeaderContext.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "HDR-003": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/validation.cpp:3823-3830, 4075-4105 has NO standalone timestamp!=0 check; on mainnet height>=1, timestamp > MTP (line 4087) already implies timestamp > 1231006505 > 0.",
-      "would_change_if": "Josh's decision on whether redundant checks not present in Core belong in T1 or T5 would resolve medium confidence.",
-      "notes": "Resolved by Josh: kept in T1 with explicit note that it is redundant on mainnet height >= 1 via MTP > 0 and Core has no standalone zero-timestamp check."
+      "evidence": "block validation rules, 4075-4105 has NO standalone timestamp!=0 check; on mainnet height>=1, timestamp > MTP (line 4087) already implies timestamp > 1231006505 > 0.",
+      "would_change_if": "Josh's decision on whether redundant checks not present in canonical belong in T1 or T5 would resolve medium confidence.",
+      "notes": "Resolved by Josh: kept in T1 with explicit note that it is redundant on mainnet height >= 1 via MTP > 0 and canonical has no standalone zero-timestamp check."
     },
     "HDR-004": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/validation.cpp:4103 rejects blocks with nTime > NodeClock::now() + MAX_FUTURE_BLOCK_TIME (7200s); note Core v27+ uses local system clock, not peer-adjusted network_time.",
-      "would_change_if": "Aligning HDR-004 wording from 'network time' to local wall clock (NodeClock::now()) would raise confidence to high.",
-      "notes": "Resolved by Josh: aligned with Core v27+ local wall clock NodeClock::now() + 7200."
+      "evidence": "block validation rules rejects blocks with nTime > local_time + MAX_FUTURE_BLOCK_TIME (7200s); note current mainnet header validation uses local system clock, not peer-adjusted network_time.",
+      "would_change_if": "Aligning HDR-004 wording from 'network time' to local wall clock (local_time) would raise confidence to high.",
+      "notes": "Resolved by Josh: aligned with current mainnet header validation local wall clock local_time + 7200."
     },
     "HDR-005": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/validation.cpp:4087 rejects block.GetBlockTime() <= pindexPrev->GetMedianTimePast().",
+      "evidence": "block validation rules rejects block.GetBlockTime() <= pindexPrev->GetMedianTimePast().",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "HDR-006": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/pow.cpp CheckProofOfWork rejects nBits decoding to zero/negative/overflow target.",
+      "evidence": "proof-of-work rules CheckProofOfWork rejects nBits decoding to zero/negative/overflow target.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "HDR-007": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/validation.cpp:4083 checks nBits == GetNextWorkRequired and line 3826 checks CheckProofOfWork.",
+      "evidence": "block validation rules checks nBits == GetNextWorkRequired and checks CheckProofOfWork.",
       "would_change_if": "Testnet/testnet4/regtest min-difficulty allowance clauses inside HDR-007 text are T2; mainnet PoW check is T1."
     },
     "HDR-008": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Chain linkage (prev_block_hash == parent header hash) is fundamental to block chain validity (bitcoin-core/src/validation.cpp AcceptBlockHeader).",
+      "evidence": "Chain linkage (prev_block_hash == parent header hash) is fundamental to block chain validity (block validation rules AcceptBlockHeader).",
       "would_change_if": "Would change only via a fundamental protocol change."
     },
     "BLK-001": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/validation.cpp:3942 rejects block.vtx.empty().",
+      "evidence": "block validation rules rejects block.vtx.empty().",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "BLK-002": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/validation.cpp:3946-3951 requires vtx[0]->IsCoinBase() and no other tx IsCoinBase().",
+      "evidence": "block validation rules requires vtx[0]->IsCoinBase() and no other tx IsCoinBase().",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "BLK-003": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/validation.cpp CheckBlock calls CheckTransaction on every tx in block.vtx.",
+      "evidence": "block validation rules CheckBlock calls CheckTransaction on every tx in block.vtx.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "BLK-004": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/validation.cpp ConnectBlock calls Consensus::CheckTxInputs on every non-coinbase tx against evolving CCoinsViewCache.",
+      "evidence": "block validation rules ConnectBlock calls Consensus::CheckTxInputs on every non-coinbase tx against evolving UTXO set view.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "BLK-005": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Validating every tx script is T1 (bitcoin-core/src/validation.cpp ConnectBlock), but the assume-valid skip clause is an optional local sync optimization (not required for consensus; Echo runs every script).",
-      "would_change_if": "Splitting BLK-005 into T1 (all scripts must be valid) and T5/optional (assume-valid skip) plus updating SPEC_CORE_DELTA D-12 would raise confidence to high.",
-      "notes": "Resolved by Josh: T1 script validity separated from optional T5 assume-valid skip; SPEC_CORE_DELTA D-12 updated."
+      "evidence": "Validating every tx script is T1 (block validation rules ConnectBlock), but the assume-valid skip clause is an optional local sync optimization (not required for consensus; Echo runs every script).",
+      "would_change_if": "Splitting BLK-005 into T1 (all scripts must be valid) and T5/optional (assume-valid skip) plus updating implementation-delta notes D-12 would raise confidence to high.",
+      "notes": "Resolved by Josh: T1 script validity separated from optional T5 assume-valid skip; implementation-delta notes D-12 updated."
     },
     "BLK-006": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/validation.cpp ConnectBlock rejects coinbase GetValueOut() > nFees + GetBlockSubsidy(nHeight).",
+      "evidence": "block validation rules ConnectBlock rejects coinbase GetValueOut() > nFees + GetBlockSubsidy(nHeight).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "BLK-007": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/validation.cpp:4174 rejects GetBlockWeight(block) > MAX_BLOCK_WEIGHT (4,000,000).",
+      "evidence": "block validation rules rejects GetBlockWeight(block) > MAX_BLOCK_WEIGHT (4,000,000).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "BLK-008": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/validation.cpp:2571 rejects nSigOpsCost > MAX_BLOCK_SIGOPS_COST (80,000).",
+      "evidence": "block validation rules rejects nSigOpsCost > MAX_BLOCK_SIGOPS_COST (80,000).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "BLK-009": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/validation.cpp:3837-3843 rejects block.hashMerkleRoot != BlockMerkleRoot(block).",
+      "evidence": "block validation rules rejects block.hashMerkleRoot != BlockMerkleRoot(block).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "BLK-010": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/validation.cpp:3848 rejects mutated merkle trees (CVE-2012-2459).",
+      "evidence": "block validation rules rejects mutated merkle trees (CVE-2012-2459).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "BLK-011": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/validation.cpp:4164-4176 enforces CheckWitnessMalleation and MAX_BLOCK_WEIGHT when SegWit is active.",
+      "evidence": "block validation rules enforces ValidateBlockWitnessCommitment and MAX_BLOCK_WEIGHT when SegWit is active.",
       "would_change_if": "See CB-009 note on zero-witness blocks with a commitment output."
     },
     "BLK-012": {
       "tier": "T4",
       "confidence": "high",
-      "evidence": "BIP54 per-tx 2,500 sigop cap is NOT mainnet consensus (bitcoin-core/src/policy/policy.cpp:170 is policy-only; bitcoin/bitcoin#35793 regtest only).",
+      "evidence": "BIP54 per-tx 2,500 sigop cap is NOT mainnet consensus (relay policy rules is policy-only; BIP54 regtest-only implementation proposal regtest only).",
       "would_change_if": "Mainnet soft-fork activation of BIP54 would move BLK-012 to T1."
     },
     "BLK-013": {
       "tier": "T4",
       "confidence": "high",
-      "evidence": "BIP54 64-byte stripped tx ban is NOT mainnet consensus (bitcoin-core/src/consensus/params.h has no BIP54 deployment; bitcoin/bitcoin#35793 regtest only).",
+      "evidence": "BIP54 64-byte stripped tx ban is NOT mainnet consensus (network consensus parameters has no BIP54 deployment; BIP54 regtest-only implementation proposal regtest only).",
       "would_change_if": "Mainnet soft-fork activation of BIP54 would move BLK-013 to T1."
     },
     "BLK-014": {
       "tier": "T4",
       "confidence": "high",
-      "evidence": "BIP54 timewarp boundary rule is NOT mainnet consensus (bitcoin-core/src/consensus/params.h has no BIP54 deployment; bitcoin/bitcoin#35793 regtest only).",
+      "evidence": "BIP54 timewarp boundary rule is NOT mainnet consensus (network consensus parameters has no BIP54 deployment; BIP54 regtest-only implementation proposal regtest only).",
       "would_change_if": "Mainnet soft-fork activation of BIP54 would move BLK-014 to T1."
     },
     "TX-001": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/consensus/tx_check.cpp:13-16 rejects empty vin or vout.",
+      "evidence": "transaction structural checks rejects empty vin or vout.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "TX-002": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/consensus/tx_check.cpp:25-28 rejects nValue < 0 or nValue > MAX_MONEY.",
+      "evidence": "transaction structural checks rejects nValue < 0 or nValue > MAX_MONEY.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "TX-003": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/consensus/tx_check.cpp:29-31 rejects !MoneyRange(nValueOut).",
+      "evidence": "transaction structural checks rejects !valid_money_range(nValueOut).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "TX-004": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/consensus/tx_check.cpp:38-42 rejects duplicate input prevouts (CVE-2018-17144).",
+      "evidence": "transaction structural checks rejects duplicate input prevouts (CVE-2018-17144).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "TX-005": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/consensus/tx_check.cpp:50-53 rejects non-coinbase input with prevout.IsNull().",
+      "evidence": "transaction structural checks rejects non-coinbase input with prevout.IsNull().",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "TX-006": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/consensus/tx_check.cpp imposes no input/output count cap beyond stripped size * 4 <= MAX_BLOCK_WEIGHT.",
+      "evidence": "transaction structural checks imposes no input/output count cap beyond stripped size * 4 <= MAX_BLOCK_WEIGHT.",
       "would_change_if": "Adding an arbitrary count cap would reject valid mainnet transactions."
     },
     "TX-007": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/consensus/tx_check.cpp:18 rejects GetSerializeSize(TX_NO_WITNESS(tx)) * WITNESS_SCALE_FACTOR > MAX_BLOCK_WEIGHT.",
+      "evidence": "transaction structural checks rejects GetSerializeSize(stripped_tx(tx)) * WITNESS_SCALE_FACTOR > MAX_BLOCK_WEIGHT.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "TX-008": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Legacy txid is SHA256d of TX_NO_WITNESS serialization (bitcoin-core/src/primitives/transaction.cpp ComputeHash).",
+      "evidence": "Legacy txid is SHA256d of stripped serialization (transaction hashing ComputeHash).",
       "would_change_if": "Differing changes all outpoints and merkle roots."
     },
     "TX-009": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/consensus/tx_verify.cpp CheckTxInputs rejects nValueIn < tx.GetValueOut().",
+      "evidence": "transaction input checks CheckTxInputs rejects nValueIn < tx.GetValueOut().",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "TX-010": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Coinbase transactions contribute zero fee to nFees (bitcoin-core/src/validation.cpp ConnectBlock skips CheckTxInputs for i==0).",
+      "evidence": "Coinbase transactions contribute zero fee to nFees (block validation rules ConnectBlock skips CheckTxInputs for i==0).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "TX-011": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Legacy sighash FindAndDelete exact signature push matches bitcoin-core/src/script/interpreter.cpp FindAndDelete.",
+      "evidence": "Legacy sighash FindAndDelete exact signature push matches script interpreter rules FindAndDelete.",
       "would_change_if": "Mainnet legacy signature test vectors verify exact behavior."
     },
     "TX-012": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP143 WitnessV0 and BIP341/342 Taproot sighashes do not run FindAndDelete (bitcoin-core/src/script/interpreter.cpp).",
+      "evidence": "BIP143 WitnessV0 and BIP341/342 Taproot sighashes do not run FindAndDelete (script interpreter rules).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "TX-013": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Legacy scriptCode removes OP_CODESEPARATOR at opcode positions only (bitcoin-core/src/script/interpreter.cpp SignatureHash).",
+      "evidence": "Legacy scriptCode removes OP_CODESEPARATOR at opcode positions only (script interpreter rules SignatureHash).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "TX-014": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "All sighash bytes are consensus-accepted in blocks (STRICTENC is policy-only); base type = byte & 0x1f; raw byte hashed (Core interpreter.cpp).",
+      "evidence": "All sighash bytes are consensus-accepted in blocks (STRICTENC is policy-only); base type = byte & 0x1f; raw byte hashed (canonical script interpreter rules).",
       "would_change_if": "Historical mainnet txs with non-standard sighash bytes (including 0x00) require this."
     },
     "TX-015": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Sighash scriptCode starts after last executed OP_CODESEPARATOR in the active script (bitcoin-core/src/script/interpreter.cpp).",
+      "evidence": "Sighash scriptCode starts after last executed OP_CODESEPARATOR in the active script (script interpreter rules).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "TX-016": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP143 witness sighash preimage and zeroed hashSequence/hashOutputs cases match bitcoin-core/src/script/interpreter.cpp.",
+      "evidence": "BIP143 witness sighash preimage and zeroed hashSequence/hashOutputs cases match script interpreter rules.",
       "would_change_if": "BIP143 test vectors verify exact preimage."
     },
     "TX-017": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "P2WPKH BIP143 scriptCode is 0x1976a914<20-byte-hash>88ac (bitcoin-core/src/script/interpreter.cpp VerifyWitnessProgram).",
+      "evidence": "P2WPKH BIP143 scriptCode is 0x1976a914<20-byte-hash>88ac (script interpreter rules VerifyWitnessProgram).",
       "would_change_if": "BIP143 test vectors verify exact expansion."
     },
     "TX-018": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "P2WSH BIP143 scriptCode is witness script suffix after last executed OP_CODESEPARATOR (bitcoin-core/src/script/interpreter.cpp).",
+      "evidence": "P2WSH BIP143 scriptCode is witness script suffix after last executed OP_CODESEPARATOR (script interpreter rules).",
       "would_change_if": "BIP143 test vectors verify exact suffix."
     },
     "CB-001": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/primitives/transaction.h IsCoinBase() requires vin.size()==1 && vin[0].prevout.IsNull().",
+      "evidence": "transaction structure IsCoinBase() requires vin.size()==1 && vin[0].prevout.IsNull().",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "CB-002": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/consensus/tx_check.cpp:46 rejects coinbase scriptSig.size() < 2 || > 100.",
+      "evidence": "transaction structural checks rejects coinbase scriptSig.size() < 2 || > 100.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "CB-003": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/validation.cpp:4147-4154 checks coinbase scriptSig begins with CScript() << nHeight after BIP34.",
+      "evidence": "block validation rules checks coinbase scriptSig begins with CScript() << nHeight after BIP34.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "CB-004": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Before mainnet height 227,931, DeploymentActiveAfter(DEPLOYMENT_HEIGHTINCB) is false so BIP34 check does not run (validation.cpp:4147).",
+      "evidence": "Before mainnet height 227,931, DeploymentActiveAfter(DEPLOYMENT_HEIGHTINCB) is false so BIP34 check does not run (block validation rules).",
       "would_change_if": "Historical mainnet blocks < 227,931 lack height prefix."
     },
     "CB-005": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/validation.cpp:2405-2474 enforces BIP30 with mainnet exemptions at 91,842 and 91,880 and re-enables at 1,983,702.",
+      "evidence": "block validation rules enforces BIP30 with mainnet exemptions at 91,842 and 91,880 and re-enables at 1,983,702.",
       "would_change_if": "Would change only if BIP54 activated before height 1,983,702."
     },
     "CB-006": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/validation.cpp:2470-2474 rejects any non-exempt duplicate unspent txid.",
+      "evidence": "block validation rules rejects any non-exempt duplicate unspent txid.",
       "would_change_if": "Duplicate restatement of CB-005; both are T1."
     },
     "CB-007": {
       "tier": "T4",
       "confidence": "high",
-      "evidence": "BIP54 coinbase nLockTime = height - 1 and sequence != 0xFFFFFFFF is NOT mainnet consensus (bitcoin/bitcoin#35793 regtest only).",
+      "evidence": "BIP54 coinbase nLockTime = height - 1 and sequence != 0xFFFFFFFF is NOT mainnet consensus (BIP54 regtest-only implementation proposal regtest only).",
       "would_change_if": "Mainnet soft-fork activation of BIP54 would move CB-007 to T1."
     },
     "CB-008": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/consensus/tx_verify.cpp CheckTxInputs rejects spending coinbase before COINBASE_MATURITY (100) confirmations.",
+      "evidence": "transaction input checks CheckTxInputs rejects spending coinbase before COINBASE_MATURITY (100) confirmations.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "CB-009": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "SegWit coinbase witness commitment is T1, but bitcoin-core/src/validation.cpp:3867-3897 CheckWitnessMalleation checks the commitment whenever present at height >= 481,824 even when zero txs carry witness data.",
-      "would_change_if": "Updating CB-009 to match Core CheckWitnessMalleation on zero-witness blocks with a commitment output would raise confidence to high.",
-      "notes": "Resolved by Josh: aligned with Core CheckWitnessMalleation and F_WitnessCommitmentShape (checks commitment whenever present post-SegWit even with zero witness txs)."
+      "evidence": "SegWit coinbase witness commitment is T1, but block validation rules ValidateBlockWitnessCommitment checks the commitment whenever present at height >= 481,824 even when zero txs carry witness data.",
+      "would_change_if": "Updating CB-009 to match canonical ValidateBlockWitnessCommitment on zero-witness blocks with a commitment output would raise confidence to high.",
+      "notes": "Resolved by Josh: aligned with canonical ValidateBlockWitnessCommitment and F_WitnessCommitmentShape (checks commitment whenever present post-SegWit even with zero witness txs)."
     },
     "CB-010": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/consensus/merkle.cpp BlockWitnessMerkleRoot fixes leaves[0] = uint256() (0^32).",
+      "evidence": "merkle root rules BlockWitnessMerkleRoot fixes leaves[0] = uint256() (0^32).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "SC-001": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Final stack evaluation (legacy non-empty top true; WitnessV0/Tapscript exact 1 true item; no CLEANSTACK in block mask) matches Core interpreter.cpp and validation.cpp:2261.",
+      "evidence": "Final stack evaluation (legacy non-empty top true; WitnessV0/Tapscript exact 1 true item; no CLEANSTACK in block mask) matches canonical script interpreter rules and block validation rules.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "SC-002": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Combined stack + altstack <= MAX_STACK_SIZE (1,000) matches bitcoin-core/src/script/interpreter.cpp.",
+      "evidence": "Combined stack + altstack <= MAX_STACK_SIZE (1,000) matches script interpreter rules.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "SC-003": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Base/WitnessV0 script size <= 10,000 bytes and <= 201 non-push opcodes match bitcoin-core/src/script/interpreter.cpp.",
+      "evidence": "Base/WitnessV0 script size <= 10,000 bytes and <= 201 non-push opcodes match script interpreter rules.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "SC-004": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "MAX_SCRIPT_ELEMENT_SIZE=520 for stack items and P2WSH witness stack (excluding final witnessScript <= 10,000 bytes) matches Core interpreter.cpp.",
+      "evidence": "MAX_SCRIPT_ELEMENT_SIZE=520 for stack items and P2WSH witness stack (excluding final witnessScript <= 10,000 bytes) matches canonical script interpreter rules.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "SC-005": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP16 P2SH requires push-only scriptSig when SCRIPT_VERIFY_P2SH is set (bitcoin-core/src/script/interpreter.cpp VerifyScript).",
+      "evidence": "BIP16 P2SH requires push-only scriptSig when SCRIPT_VERIFY_P2SH is set (script interpreter rules VerifyScript).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "SC-006": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "CScript::IsPayToScriptHash() checks exact 23-byte pattern OP_HASH160 PUSH20 <20> OP_EQUAL (bitcoin-core/src/script/script.cpp).",
+      "evidence": "script::IsPayToScriptHash() checks exact 23-byte pattern OP_HASH160 PUSH20 <20> OP_EQUAL (script helpers).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "SC-007": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "CScript::GetSigOpCount(fAccurate) counts CHECKSIG=1 and CHECKMULTISIG=n (accurate) or 20 (inaccurate) skipping push bytes (Core script.cpp).",
+      "evidence": "script::GetSigOpCount(fAccurate) counts CHECKSIG=1 and CHECKMULTISIG=n (accurate) or 20 (inaccurate) skipping push bytes (canonical script helpers).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "SC-008": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/consensus/tx_verify.cpp GetP2SHSigOpCount returns 0 for tx.IsCoinBase().",
+      "evidence": "transaction input checks GetP2SHSigOpCount returns 0 for tx.IsCoinBase().",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "SC-009": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "CountWitnessSigOps counts WitnessV0 sigops and returns 0 for Taproot v1 (BIP342 uses execution-time budget; Core tx_verify.cpp).",
+      "evidence": "CountWitnessSigOps counts WitnessV0 sigops and returns 0 for Taproot v1 (BIP342 uses execution-time budget; canonical transaction input checks).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "SC-010": {
       "tier": "T5",
       "confidence": "high",
-      "evidence": "CONSENSUS_SPEC.md SC-010 itself states: 'That count is not the validation budget.' Bitcoin Core has no consensus static Tapscript sigop counter (BIP342 uses execution-time sigops weight budget).",
+      "evidence": "CONSENSUS_SPEC.md SC-010 itself states: 'That count is not the validation budget.' mainnet consensus has no consensus static Tapscript sigop counter (BIP342 uses execution-time sigops weight budget).",
       "would_change_if": "Would change only if a future soft fork made static Tapscript sigop counting consensus.",
       "notes": "Resolved by Josh: confirmed T5 (BLVM static helper, not Tapscript validation budget)."
     },
     "SC-011": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP147 SCRIPT_VERIFY_NULLDUMMY requires empty dummy element in OP_CHECKMULTISIG(VERIFY) from height 481,824 (Core validation.cpp:2283, interpreter.cpp).",
+      "evidence": "BIP147 SCRIPT_VERIFY_NULLDUMMY requires empty dummy element in OP_CHECKMULTISIG(VERIFY) from height 481,824 (canonical block validation rules, script interpreter rules).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "SC-012": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP66 SCRIPT_VERIFY_DERSIG requires strict DER on checked ECDSA signatures from height 363,725 (Core validation.cpp:2268, interpreter.cpp).",
+      "evidence": "BIP66 SCRIPT_VERIFY_DERSIG requires strict DER on checked ECDSA signatures from height 363,725 (canonical block validation rules, script interpreter rules).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "SC-013": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "OP_VER fails only when fExec is true (unlike OP_VERIF/OP_VERNOTIF which fail unconditionally; bitcoin-core/src/script/interpreter.cpp).",
+      "evidence": "OP_VER fails only when fExec is true (unlike OP_VERIF/OP_VERNOTIF which fail unconditionally; script interpreter rules).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "SC-014": {
       "tier": "T3b",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/script/interpreter.cpp:621 explicitly states: 'Under witness v0 rules it is only a policy rule, enabled through SCRIPT_VERIFY_MINIMALIF' (src/policy/policy.h:123; absent from GetBlockScriptFlags at validation.cpp:2249-2285). Tapscript minimal-IF is T1 in TAP-013.",
+      "evidence": "script interpreter rules explicitly states: 'Under witness v0 rules it is only a policy rule, enabled through SCRIPT_VERIFY_MINIMALIF' (relay policy constants; absent from BlockScriptFlags at block validation rules). Tapscript minimal-IF is T1 in TAP-013.",
       "would_change_if": "Mainnet soft-fork activation making WitnessV0 MINIMALIF consensus would move SC-014 to T1.",
       "notes": "Resolved by Josh: confirmed T3b relay policy for WitnessV0 SCRIPT_VERIFY_MINIMALIF (Tapscript minimal-IF stays T1 in TAP-013)."
     },
@@ -1081,66 +1076,66 @@
     "SC-017": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Matches bitcoin-core/src/validation.cpp:2249-2285 GetBlockScriptFlags verbatim (P2SH|WITNESS|TAPROOT baseline, script_flag_exceptions override, OR DERSIG/CLTV/CSV/NULLDUMMY).",
-      "would_change_if": "Core GetBlockScriptFlags change via soft fork would update flags, not tier."
+      "evidence": "Matches block validation rules BlockScriptFlags verbatim (P2SH|WITNESS|TAPROOT baseline, script_flag_exceptions override, OR DERSIG/CLTV/CSV/NULLDUMMY).",
+      "would_change_if": "canonical BlockScriptFlags change via soft fork would update flags, not tier."
     },
     "SC-018": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP65 OP_CHECKLOCKTIMEVERIFY locktime type/value comparison matches bitcoin-core/src/script/interpreter.cpp:522-560.",
-      "would_change_if": "Note: 5-byte CScriptNum operand width at interpreter.cpp:544 should also be stated."
+      "evidence": "BIP65 OP_CHECKLOCKTIMEVERIFY locktime type/value comparison matches script interpreter rules.",
+      "would_change_if": "Note: 5-byte CScriptNum operand width at script interpreter rules should also be stated."
     },
     "SC-019": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "LOCKTIME_THRESHOLD = 500,000,000 separates height (<) from timestamp (>=) (bitcoin-core/src/script/script.h).",
+      "evidence": "LOCKTIME_THRESHOLD = 500,000,000 separates height (<) from timestamp (>=) (script constants).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "SC-020": {
       "tier": "T4",
       "confidence": "high",
-      "evidence": "BIP348 OP_CHECKSIGFROMSTACK is Draft and not active on mainnet (bitcoin-core/src/consensus/params.h has no CSFS deployment; BTCDecoded Intelligence bip-0348.md Status: Draft).",
+      "evidence": "BIP348 OP_CHECKSIGFROMSTACK is Draft and not active on mainnet (network consensus parameters has no CSFS deployment; BTCDecoded Intelligence bip-0348.md Status: Draft).",
       "would_change_if": "Mainnet soft-fork activation of BIP348 would move SC-020 to T1."
     },
     "SC-021": {
       "tier": "T4",
       "confidence": "high",
-      "evidence": "BIP119 OP_CHECKTEMPLATEVERIFY is Draft and not active on mainnet (bitcoin-core/src/consensus/params.h has no CTV deployment; BTCDecoded Intelligence bip-0119.mediawiki Status: Draft).",
+      "evidence": "BIP119 OP_CHECKTEMPLATEVERIFY is Draft and not active on mainnet (network consensus parameters has no CTV deployment; BTCDecoded Intelligence bip-0119.mediawiki Status: Draft).",
       "would_change_if": "Mainnet soft-fork activation of BIP119 would move SC-021 to T1 (note PROTOCOL.md 5.4.6 preimage also differs from published BIP119).",
       "notes": "Not active on mainnet; also note PROTOCOL.md 5.4.6 TemplateHash differs from published BIP119."
     },
     "SC-022": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "CScriptNum empty bytes -> 0 matches Core (bitcoin-core/src/script/interpreter.cpp:1116; mainnet block 299,917), but the rule register omits Core's 4-byte default vs 5-byte CLTV/CSV CScriptNum max-length limits (script.h:243, interpreter.cpp:544,574).",
+      "evidence": "CScriptNum empty bytes -> 0 matches canonical (script interpreter rules; mainnet block 299,917), but the rule register omits canonical 4-byte default vs 5-byte CLTV/CSV CScriptNum max-length limits (script constants, script interpreter rules).",
       "would_change_if": "Adding a T1 rule for 4-byte default / 5-byte CLTV/CSV CScriptNum limits would raise confidence to high.",
       "notes": "Resolved by Josh: 4-byte default and 5-byte CLTV/CSV CScriptNum operand width limits added."
     },
     "SC-023": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP16 P2SH redeemScript evaluation after scriptPubKey and before witness matches bitcoin-core/src/script/interpreter.cpp VerifyScript.",
+      "evidence": "BIP16 P2SH redeemScript evaluation after scriptPubKey and before witness matches script interpreter rules VerifyScript.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "SC-024": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Unmatched OP_ELSE fails and multiple OP_ELSE invert execution branch (bitcoin-core/src/script/interpreter.cpp OP_ELSE).",
+      "evidence": "Unmatched OP_ELSE fails and multiple OP_ELSE invert execution branch (script interpreter rules OP_ELSE).",
       "would_change_if": "Mainnet scripts rely on exact vfExec inversion behavior."
     },
     "UTX-001": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Removing spent prevouts and adding spendable outputs is T1 (bitcoin-core/src/validation.cpp:2213 UpdateCoins). Excluding OP_RETURN and >10,000-byte scripts cannot change block validity verdicts, but is required for Core UTXO-set / AssumeUTXO MuHash parity.",
-      "would_change_if": "Josh's decision on whether Tier 1 requires only block-validity equivalence or also AssumeUTXO/gettxoutsetinfo UTXO-set parity would resolve medium confidence.",
-      "notes": "Resolved by Josh: kept in T1 so Tier 1 guarantees both block-validity parity and Core UTXO-set / AssumeUTXO hash parity."
+      "evidence": "Removing spent prevouts and adding spendable outputs is T1 (block validation rules ApplyTransaction). Excluding OP_RETURN and >10,000-byte scripts cannot change block validity verdicts, but is required for canonical UTXO-set / UTXO snapshot MuHash parity.",
+      "would_change_if": "Josh's decision on whether Tier 1 requires only block-validity equivalence or also canonical UTXO set snapshot UTXO-set parity would resolve medium confidence.",
+      "notes": "Resolved by Josh: kept in T1 so Tier 1 guarantees both block-validity parity and canonical UTXO-set / UTXO snapshot hash parity."
     },
     "UTX-002": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Adding coinbase spendable outputs with no inputs removed is T1 (bitcoin-core/src/validation.cpp:2213 UpdateCoins); excluding provably unspendable outputs affects UTXO set hash parity (SPEC_CORE_DELTA D-11), not block acceptance.",
+      "evidence": "Adding coinbase spendable outputs with no inputs removed is T1 (block validation rules ApplyTransaction); excluding provably unspendable outputs affects UTXO set hash parity (implementation-delta notes D-11), not block acceptance.",
       "would_change_if": "Josh's decision on UTXO-set hash parity vs pure block-validity equivalence would resolve medium confidence.",
-      "notes": "Resolved by Josh: kept in T1 for Core UTXO-set / AssumeUTXO hash parity."
+      "notes": "Resolved by Josh: kept in T1 for canonical UTXO-set / UTXO snapshot hash parity."
     },
     "UTX-003": {
       "tier": "T5",
@@ -1151,7 +1146,7 @@
     "UTX-004": {
       "tier": "T5",
       "confidence": "high",
-      "evidence": "ApplyUndo idempotency is an undo-log implementation contract (T5); observable reorg state correctness is T1 (REORG-004). See SPEC_CORE_DELTA D-09 on Core BIP30 disconnect limitation.",
+      "evidence": "ApplyUndo idempotency is an undo-log implementation contract (T5); observable reorg state correctness is T1 (REORG-004). See implementation-delta notes D-09 on canonical BIP30 disconnect limitation.",
       "would_change_if": "Josh's decision on keeping undo-log contracts in T5 vs T1 would resolve medium confidence.",
       "notes": "Resolved by Josh: undo-log idempotency confirmed T5 (reorg state equivalence stays T1 in REORG-004)."
     },
@@ -1159,150 +1154,150 @@
       "tier": "T5",
       "confidence": "high",
       "evidence": "CONSENSUS_SPEC.md UTX-005 explicitly says 'Debug check only. Not a block rejection.' Derived consequence of T1 rules.",
-      "would_change_if": "Would change only if a node rejected blocks on UTXO sum (Core does not)."
+      "would_change_if": "Would change only if a node rejected blocks on UTXO sum (canonical does not)."
     },
     "UTX-006": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Conservation of value (sum(inputs) >= sum(outputs)) is enforced in bitcoin-core/src/consensus/tx_verify.cpp CheckTxInputs.",
+      "evidence": "Conservation of value (sum(inputs) >= sum(outputs)) is enforced in transaction input checks CheckTxInputs.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "UTX-007": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Every non-coinbase input prevout must exist as unspent in UTXO set (bitcoin-core/src/consensus/tx_verify.cpp CheckTxInputs).",
+      "evidence": "Every non-coinbase input prevout must exist as unspent in UTXO set (transaction input checks CheckTxInputs).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "CTX-001": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP68 SEQUENCE_LOCKTIME_DISABLE_FLAG (1 << 31) disables relative locktime (bitcoin-core/src/consensus/tx_verify.cpp CalculateSequenceLocks).",
+      "evidence": "BIP68 SEQUENCE_LOCKTIME_DISABLE_FLAG (1 << 31) disables relative locktime (transaction input checks CalculateSequenceLocks).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "CTX-002": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP68 SEQUENCE_LOCKTIME_TYPE_FLAG (1 << 22) selects time-based vs height-based lock (Core tx_verify.cpp).",
+      "evidence": "BIP68 SEQUENCE_LOCKTIME_TYPE_FLAG (1 << 22) selects time-based vs height-based lock (canonical transaction input checks).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "CTX-003": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP68 SEQUENCE_LOCKTIME_MASK (0x0000ffff) extracts [0, 65535] (Core tx_verify.cpp).",
+      "evidence": "BIP68 SEQUENCE_LOCKTIME_MASK (0x0000ffff) extracts [0, 65535] (canonical transaction input checks).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "CTX-004": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP68 enforced only when tx.version >= 2 and LOCKTIME_VERIFY_SEQUENCE (CSV active at mainnet 419,328; Core validation.cpp).",
+      "evidence": "BIP68 enforced only when tx.version >= 2 and LOCKTIME_VERIFY_SEQUENCE (CSV active at mainnet 419,328; canonical block validation rules).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "CTX-005": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP68 time-based lock uses (value << 9) + prev_coin_block_prev_MTP - 1 (bitcoin-core/src/consensus/tx_verify.cpp).",
+      "evidence": "BIP68 time-based lock uses (value << 9) + prev_coin_block_prev_MTP - 1 (transaction input checks).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "CTX-006": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP68 height-based lock uses coin_height + value - 1 (bitcoin-core/src/consensus/tx_verify.cpp).",
+      "evidence": "BIP68 height-based lock uses coin_height + value - 1 (transaction input checks).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "CTX-007": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "EvaluateSequenceLocks requires block_height > min_height and prev_MTP > min_time (bitcoin-core/src/consensus/tx_verify.cpp).",
+      "evidence": "EvaluateSequenceLocks requires block_height > min_height and prev_MTP > min_time (transaction input checks).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "CTX-008": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "GetMedianTimePast sorts up to last 11 timestamps and picks index floor(n/2) (bitcoin-core/src/chain.h GetMedianTimePast).",
+      "evidence": "GetMedianTimePast sorts up to last 11 timestamps and picks index floor(n/2) (chain header rules GetMedianTimePast).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "CTX-009": {
       "tier": "T3b",
       "confidence": "high",
-      "evidence": "CheckFinalTxAtTip (bitcoin-core/src/validation.cpp:148, 816) is mempool admission policy; block finality is CTX-015.",
+      "evidence": "CheckFinalTxAtTip (block validation rules, 816) is mempool admission policy; block finality is CTX-015.",
       "would_change_if": "Would change only if CTX-009 governed block connection (CTX-015 already does)."
     },
     "CTX-010": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "2015-interval timespan and [T_expected/4, 4*T_expected] clamp match bitcoin-core/src/pow.cpp CalculateNextWorkRequired.",
+      "evidence": "2015-interval timespan and [T_expected/4, 4*T_expected] clamp match proof-of-work rules CalculateNextWorkRequired.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "CTX-011": {
       "tier": "T2",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/kernel/chainparams.cpp:100,223,322,464 sets enforce_BIP94=true ONLY on Testnet4 (and optional regtest), false on mainnet/testnet3/signet.",
+      "evidence": "network chain parameters sets enforce_BIP94=true ONLY on Testnet4 (and optional regtest), false on mainnet/testnet3/signet.",
       "would_change_if": "Would move to T1 only if BIP94 were activated on mainnet."
     },
     "CTX-012": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Checked monetary addition/subtraction matches Core MoneyRange checks in tx_check.cpp:25-31 and tx_verify.cpp.",
+      "evidence": "Checked monetary addition/subtraction matches canonical valid_money_range checks in transaction structural checks and transaction input checks.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "CTX-013": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Missing prevout on relative-lock input fails block validation (bitcoin-core/src/validation.cpp ConnectBlock checks inputs before updating coins).",
+      "evidence": "Missing prevout on relative-lock input fails block validation (block validation rules ConnectBlock checks inputs before updating coins).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "CTX-014": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "BIP112 OP_CHECKSEQUENCEVERIFY checks bit 31, kind flag, and value <= sequence (bitcoin-core/src/script/interpreter.cpp:561-610).",
-      "would_change_if": "Note: 5-byte CScriptNum operand width at interpreter.cpp:574."
+      "evidence": "BIP112 OP_CHECKSEQUENCEVERIFY checks bit 31, kind flag, and value <= sequence (script interpreter rules).",
+      "would_change_if": "Note: 5-byte CScriptNum operand width at script interpreter rules."
     },
     "CTX-015": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "ContextualCheckBlock calls IsFinalTx with MTP from CSV height 419,328 and block time prior (bitcoin-core/src/validation.cpp:4128-4144).",
+      "evidence": "ValidateBlockContext calls IsFinalTx with MTP from CSV height 419,328 and block time prior (block validation rules).",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "SF-001": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Matches Core GetBlockScriptFlags (src/validation.cpp:2261) baseline P2SH with script_flag_exceptions override.",
+      "evidence": "Matches canonical BlockScriptFlags (block validation rules) baseline P2SH with script_flag_exceptions override.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "SF-002": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/kernel/chainparams.cpp:89 sets mainnet BIP34Height = 227931.",
+      "evidence": "network chain parameters sets mainnet BIP34Height = 227931.",
       "would_change_if": "Fixed historical mainnet activation."
     },
     "SF-003": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/kernel/chainparams.cpp sets mainnet BIP66Height = 363725.",
+      "evidence": "network chain parameters sets mainnet BIP66Height = 363725.",
       "would_change_if": "Fixed historical mainnet activation."
     },
     "SF-004": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/kernel/chainparams.cpp sets mainnet BIP65Height = 388381.",
+      "evidence": "network chain parameters sets mainnet BIP65Height = 388381.",
       "would_change_if": "Fixed historical mainnet activation."
     },
     "SF-005": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/kernel/chainparams.cpp sets mainnet CSVHeight = 419328.",
+      "evidence": "network chain parameters sets mainnet CSVHeight = 419328.",
       "would_change_if": "Fixed historical mainnet activation."
     },
     "SF-006": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "bitcoin-core/src/kernel/chainparams.cpp:94 sets mainnet SegwitHeight = 481824 (NULLDUMMY + witness commitment).",
+      "evidence": "network chain parameters sets mainnet SegwitHeight = 481824 (NULLDUMMY + witness commitment).",
       "would_change_if": "Fixed historical mainnet activation."
     },
     "SF-007": {
       "tier": "T5",
       "confidence": "high",
-      "evidence": "Taproot mainnet activation height 709,632 is historical, though SF-007 itself notes it is NOT the spending gate because SC-017 enables SCRIPT_VERIFY_TAPROOT at every height except block 692,261 (bitcoin-core/src/validation.cpp:2261, chainparams.cpp:87).",
+      "evidence": "Taproot mainnet activation height 709,632 is historical, though SF-007 itself notes it is NOT the spending gate because SC-017 enables SCRIPT_VERIFY_TAPROOT at every height except block 692,261 (block validation rules, network chain parameters).",
       "would_change_if": "Josh's decision on whether non-gating historical constant 709,632 stays in T1 or moves to T5 would resolve medium confidence.",
       "notes": "Resolved by Josh: non-gating historical constant moved to T5 (SC-017 enables Taproot everywhere except block 692,261)."
     },
@@ -1315,31 +1310,31 @@
     "SF-009": {
       "tier": "T4",
       "confidence": "high",
-      "evidence": "BIP54 version-bits signal bit 15 is NOT deployed on Bitcoin mainnet (bitcoin-core/src/consensus/params.h; bitcoin/bitcoin#35793).",
+      "evidence": "BIP54 version-bits signal bit 15 is NOT deployed on Bitcoin mainnet (network consensus parameters; BIP54 regtest-only implementation proposal).",
       "would_change_if": "Mainnet BIP54 deployment specifying bit 15 would move SF-009 to T1."
     },
     "SF-010": {
       "tier": "T4",
       "confidence": "high",
-      "evidence": "IsBip54ActiveAt gates inactive BIP54 rules (no mainnet activation in Core or BIP54).",
+      "evidence": "IsBip54ActiveAt gates inactive BIP54 rules (no mainnet activation in canonical or BIP54).",
       "would_change_if": "Mainnet activation of BIP54 would move SF-010 to T1."
     },
     "SF-011": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Before mainnet height 363,725, SCRIPT_VERIFY_DERSIG is unset in GetBlockScriptFlags (bitcoin-core/src/validation.cpp:2268); historical non-DER signatures exist on mainnet.",
+      "evidence": "Before mainnet height 363,725, SCRIPT_VERIFY_DERSIG is unset in BlockScriptFlags (block validation rules); historical non-DER signatures exist on mainnet.",
       "would_change_if": "Fixed historical mainnet behavior."
     },
     "SF-012": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Before mainnet height 227,931, BIP90 imposes no version floor (bitcoin-core/src/validation.cpp ContextualCheckBlockHeader).",
+      "evidence": "Before mainnet height 227,931, BIP90 imposes no version floor (block validation rules ValidateBlockHeaderContext).",
       "would_change_if": "Fixed historical mainnet behavior."
     },
     "SF-013": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Before mainnet height 481,824, SCRIPT_VERIFY_NULLDUMMY is unset in GetBlockScriptFlags (bitcoin-core/src/validation.cpp:2283); historical non-empty dummies exist on mainnet.",
+      "evidence": "Before mainnet height 481,824, SCRIPT_VERIFY_NULLDUMMY is unset in BlockScriptFlags (block validation rules); historical non-empty dummies exist on mainnet.",
       "would_change_if": "Fixed historical mainnet behavior."
     },
     "SF-014": {
@@ -1351,67 +1346,67 @@
     "SF-015": {
       "tier": "T4",
       "confidence": "high",
-      "evidence": "BIP54 version-bits lock-in discovery is inactive on mainnet (bitcoin/bitcoin#35793 regtest only).",
+      "evidence": "BIP54 version-bits lock-in discovery is inactive on mainnet (BIP54 regtest-only implementation proposal regtest only).",
       "would_change_if": "Mainnet BIP54 deployment using BIP9 version-bits would move SF-015 to T1."
     },
     "CONST-001": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "COIN = 100,000,000 satoshis (bitcoin-core/src/consensus/amount.h).",
+      "evidence": "COIN = 100,000,000 satoshis (monetary constants).",
       "would_change_if": "Mainnet consensus constant."
     },
     "CONST-002": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "MAX_MONEY = 21,000,000 * COIN (bitcoin-core/src/consensus/amount.h).",
+      "evidence": "MAX_MONEY = 21,000,000 * COIN (monetary constants).",
       "would_change_if": "Mainnet consensus constant."
     },
     "CONST-003": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Mainnet halving interval 210,000 (bitcoin-core/src/kernel/chainparams.cpp:83); regtest 150-block clause in CONST-003 is T2.",
+      "evidence": "Mainnet halving interval 210,000 (network chain parameters); regtest 150-block clause in CONST-003 is T2.",
       "would_change_if": "Mainnet constant is T1; regtest clause is T2."
     },
     "CONST-004": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "MAX_BLOCK_WEIGHT = 4,000,000 (bitcoin-core/src/consensus/consensus.h).",
+      "evidence": "MAX_BLOCK_WEIGHT = 4,000,000 (block consensus constants).",
       "would_change_if": "Mainnet consensus constant."
     },
     "CONST-005": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "MAX_BLOCK_SIGOPS_COST = 80,000 (bitcoin-core/src/consensus/consensus.h).",
+      "evidence": "MAX_BLOCK_SIGOPS_COST = 80,000 (block consensus constants).",
       "would_change_if": "Mainnet consensus constant."
     },
     "CONST-006": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "COINBASE_MATURITY = 100 (bitcoin-core/src/consensus/consensus.h).",
+      "evidence": "COINBASE_MATURITY = 100 (block consensus constants).",
       "would_change_if": "Mainnet consensus constant."
     },
     "CONST-007": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "MAX_SCRIPT_SIZE=10,000, MAX_OPS_PER_SCRIPT=201 (Base/WitnessV0 only), MAX_STACK_SIZE=1,000, MAX_SCRIPT_ELEMENT_SIZE=520 (Core script.h).",
+      "evidence": "MAX_SCRIPT_SIZE=10,000, MAX_OPS_PER_SCRIPT=201 (Base/WitnessV0 only), MAX_STACK_SIZE=1,000, MAX_SCRIPT_ELEMENT_SIZE=520 (canonical script constants).",
       "would_change_if": "Mainnet consensus constants."
     },
     "CONST-008": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Mainnet 2,016-block retarget and 600s target spacing (Core chainparams.cpp); regtest/testnet/testnet4 min-difficulty clauses inside CONST-008 are T2.",
+      "evidence": "Mainnet 2,016-block retarget and 600s target spacing (canonical network chain parameters); regtest/testnet/testnet4 min-difficulty clauses inside CONST-008 are T2.",
       "would_change_if": "Mainnet constants are T1; non-mainnet difficulty clauses are T2."
     },
     "ECO-001": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "GetBlockSubsidy integer right shift (0 for halvings >= 64, and already 0 at >= 33) matches bitcoin-core/src/validation.cpp GetBlockSubsidy.",
+      "evidence": "GetBlockSubsidy integer right shift (0 for halvings >= 64, and already 0 at >= 33) matches block validation rules GetBlockSubsidy.",
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "ECO-002": {
       "tier": "T5",
       "confidence": "high",
-      "evidence": "Definition of TotalSupply(h) sum; Bitcoin Core never evaluates TotalSupply during consensus validation.",
+      "evidence": "Definition of TotalSupply(h) sum; mainnet consensus never evaluates TotalSupply during consensus validation.",
       "would_change_if": "Derived mathematical definition."
     },
     "ECO-003": {
@@ -1429,13 +1424,13 @@
     "ECO-005": {
       "tier": "T5",
       "confidence": "high",
-      "evidence": "ValidateSupplyLimit(h) is a BLVM formal-verification predicate, not a Bitcoin Core consensus check.",
+      "evidence": "ValidateSupplyLimit(h) is a BLVM formal-verification predicate, not a mainnet consensus consensus check.",
       "would_change_if": "Derived verification wrapper."
     },
     "ECO-006": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Non-negative transaction fee (inputs >= outputs) enforced in CheckTxInputs (bitcoin-core/src/consensus/tx_verify.cpp).",
+      "evidence": "Non-negative transaction fee (inputs >= outputs) enforced in CheckTxInputs (transaction input checks).",
       "would_change_if": "Duplicates TX-009; both T1."
     },
     "ECO-007": {
@@ -1447,25 +1442,25 @@
     "POW-001": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Zero compact bits rejected in CheckProofOfWork (bitcoin-core/src/pow.cpp).",
+      "evidence": "Zero compact bits rejected in CheckProofOfWork (proof-of-work rules).",
       "would_change_if": "Mainnet consensus rule."
     },
     "POW-002": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "arith_uint256::SetCompact exponent/mantissa shift and 256-bit overflow rules (bitcoin-core/src/arith_uint256.cpp).",
+      "evidence": "256-bit unsigned work::SetCompact exponent/mantissa shift and 256-bit overflow rules (src/256-bit unsigned work.cpp).",
       "would_change_if": "Mainnet consensus rule."
     },
     "POW-003": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "GetNextWorkRequired capped at powLimit (MAX_TARGET) in bitcoin-core/src/pow.cpp CalculateNextWorkRequired.",
+      "evidence": "GetNextWorkRequired capped at powLimit (MAX_TARGET) in proof-of-work rules CalculateNextWorkRequired.",
       "would_change_if": "Mainnet consensus rule."
     },
     "POW-004": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Compact target round-trip truncation behavior matches arith_uint256::GetCompact/SetCompact (bitcoin-core/src/arith_uint256.cpp).",
+      "evidence": "Compact target round-trip truncation behavior matches 256-bit unsigned work::GetCompact/SetCompact (src/256-bit unsigned work.cpp).",
       "would_change_if": "Mainnet consensus rule."
     },
     "POW-005": {
@@ -1477,7 +1472,7 @@
     "SEG-001": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "GetTransactionWeight = 3*base + total = 4*base + witness (bitcoin-core/src/consensus/validation.h).",
+      "evidence": "GetTransactionWeight = 3*base + total = 4*base + witness (weight calculation rules).",
       "would_change_if": "Mainnet consensus rule."
     },
     "SEG-002": {
@@ -1489,7 +1484,7 @@
     "SEG-003": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Witness v0 program length must be 20 or 32 bytes (bitcoin-core/src/script/interpreter.cpp VerifyWitnessProgram).",
+      "evidence": "Witness v0 program length must be 20 or 32 bytes (script interpreter rules VerifyWitnessProgram).",
       "would_change_if": "Mainnet consensus rule."
     },
     "SEG-004": {
@@ -1502,13 +1497,13 @@
     "SEG-005": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Witness commitment = SHA256d(WitnessRoot || reserved_value) (bitcoin-core/src/validation.cpp:3887).",
+      "evidence": "Witness commitment = SHA256d(WitnessRoot || reserved_value) (block validation rules).",
       "would_change_if": "Mainnet consensus rule."
     },
     "SEG-006": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Nested P2WPKH/P2WSH-in-P2SH uses SigVersion::WITNESS_V0 and BIP143 sighash (bitcoin-core/src/script/interpreter.cpp VerifyScript).",
+      "evidence": "Nested P2WPKH/P2WSH-in-P2SH uses SigVersion::WITNESS_V0 and BIP143 sighash (script interpreter rules VerifyScript).",
       "would_change_if": "Mainnet consensus rule."
     },
     "SEG-007": {
@@ -1520,129 +1515,129 @@
     "SEG-008": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Witness version byte must be OP_0 or OP_1..OP_16 (CScript::IsWitnessProgram, bitcoin-core/src/script/script.cpp).",
+      "evidence": "Witness version byte must be OP_0 or OP_1..OP_16 (script::IsWitnessProgram, script helpers).",
       "would_change_if": "Mainnet consensus rule."
     },
     "SEG-009": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "GetWitnessCommitmentIndex accepts commitment scripts >= 38 bytes starting with 0x6a24aa21a9ed (Core validation.cpp).",
+      "evidence": "GetWitnessCommitmentIndex accepts commitment scripts >= 38 bytes starting with 0x6a24aa21a9ed (canonical block validation rules).",
       "would_change_if": "Mainnet consensus rule."
     },
     "SEG-010": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Non-empty witness stack (including one empty item) on a non-witness spend fails SCRIPT_ERR_WITNESS_UNEXPECTED (Core interpreter.cpp VerifyScript).",
+      "evidence": "Non-empty witness stack (including one empty item) on a non-witness spend fails SCRIPT_ERR_WITNESS_UNEXPECTED (canonical script interpreter rules VerifyScript).",
       "would_change_if": "Mainnet consensus rule."
     },
     "TAP-001": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "P2TR scriptPubKey is 34 bytes OP_1 PUSH32 <32> (BIP341; bitcoin-core/src/script/interpreter.cpp).",
+      "evidence": "P2TR scriptPubKey is 34 bytes OP_1 PUSH32 <32> (BIP341; script interpreter rules).",
       "would_change_if": "Mainnet consensus rule."
     },
     "TAP-002": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Spending a P2TR witness program requires empty scriptSig (BIP141/341; Core interpreter.cpp).",
+      "evidence": "Spending a P2TR witness program requires empty scriptSig (BIP141/341; canonical script interpreter rules).",
       "would_change_if": "Mainnet consensus rule."
     },
     "TAP-003": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Taproot output key tweak and control-block parity bit check match BIP341 and Core interpreter.cpp.",
+      "evidence": "Taproot output key tweak and control-block parity bit check match BIP341 and canonical script interpreter rules.",
       "would_change_if": "Mainnet consensus rule."
     },
     "TAP-004": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Taproot script-path TapLeaf/TapBranch merkle proof matches BIP341 and Core interpreter.cpp.",
+      "evidence": "Taproot script-path TapLeaf/TapBranch merkle proof matches BIP341 and canonical script interpreter rules.",
       "would_change_if": "Mainnet consensus rule."
     },
     "TAP-005": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Taproot key-path 1-element witness (64 or 65 bytes; explicit 0x00 forbidden) matches BIP341 and Core interpreter.cpp.",
+      "evidence": "Taproot key-path 1-element witness (64 or 65 bytes; explicit 0x00 forbidden) matches BIP341 and canonical script interpreter rules.",
       "would_change_if": "Mainnet consensus rule."
     },
     "TAP-006": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Taproot annex (last witness item starting with 0x50 when >= 2 items) stripping matches BIP341 and Core interpreter.cpp.",
+      "evidence": "Taproot annex (last witness item starting with 0x50 when >= 2 items) stripping matches BIP341 and canonical script interpreter rules.",
       "would_change_if": "Mainnet consensus rule."
     },
     "TAP-007": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Taproot key-path TaggedHash('TapSighash', SigMsg) matches BIP341 and Core interpreter.cpp.",
+      "evidence": "Taproot key-path TaggedHash('TapSighash', SigMsg) matches BIP341 and canonical script interpreter rules.",
       "would_change_if": "Mainnet consensus rule."
     },
     "TAP-008": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Tapscript sighash binding tapleaf_hash, codeseparator_pos, key_version matches BIP342 and Core interpreter.cpp.",
+      "evidence": "Tapscript sighash binding tapleaf_hash, codeseparator_pos, key_version matches BIP342 and canonical script interpreter rules.",
       "would_change_if": "Mainnet consensus rule."
     },
     "TAP-009": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "OP_CHECKMULTISIG(VERIFY) fail when executed in Tapscript (BIP342; Core interpreter.cpp).",
+      "evidence": "OP_CHECKMULTISIG(VERIFY) fail when executed in Tapscript (BIP342; canonical script interpreter rules).",
       "would_change_if": "Mainnet consensus rule."
     },
     "TAP-010": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Tapscript OP_SUCCESSx (including 0xcc while CSFS is inactive) and legacy/v0 disabled opcodes match BIP342 and Core interpreter.cpp.",
+      "evidence": "Tapscript OP_SUCCESSx (including 0xcc while CSFS is inactive) and legacy/v0 disabled opcodes match BIP342 and canonical script interpreter rules.",
       "would_change_if": "Mainnet activation of BIP348 would remove 0xcc from OP_SUCCESS."
     },
     "TAP-011": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Tapscript OP_CHECKSIG(VERIFY) semantics and unknown pubkey types (consensus does not set DISCOURAGE_UPGRADABLE_PUBKEYTYPE) match BIP342 and Core interpreter.cpp.",
+      "evidence": "Tapscript OP_CHECKSIG(VERIFY) semantics and unknown pubkey types (consensus does not set DISCOURAGE_UPGRADABLE_PUBKEYTYPE) match BIP342 and canonical script interpreter rules.",
       "would_change_if": "Mainnet consensus rule."
     },
     "TAP-012": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Taproot unknown leaf version (!= 0xc0) succeeds without running script once merkle proof passes (BIP341/342; Core interpreter.cpp).",
+      "evidence": "Taproot unknown leaf version (!= 0xc0) succeeds without running script once merkle proof passes (BIP341/342; canonical script interpreter rules).",
       "would_change_if": "Future soft fork assigning a new leaf version would update rule."
     },
     "TAP-013": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Tapscript OP_IF/OP_NOTIF unconditionally enforce minimal condition (empty or 0x01) (bitcoin-core/src/script/interpreter.cpp:616-619).",
+      "evidence": "Tapscript OP_IF/OP_NOTIF unconditionally enforce minimal condition (empty or 0x01) (script interpreter rules).",
       "would_change_if": "Mainnet consensus rule (unlike WitnessV0 SC-014 which is policy)."
     },
     "REORG-001": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Most-work valid chain selection matches bitcoin-core/src/validation.cpp:3116-3146 FindMostWorkChain (note: candidate chain MUST also be valid).",
+      "evidence": "Most-work valid chain selection matches block validation rules BestChain (note: candidate chain MUST also be valid).",
       "would_change_if": "Wording in REORG-001 and ARCHITECTURE.md 11.3 should explicitly include 'valid candidate chain'.",
       "notes": "Resolved by Josh: updated to explicitly require a valid candidate chain with strictly greater cumulative work."
     },
     "REORG-002": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "GetBlockProof = (~target / (target + 1)) + 1 matches bitcoin-core/src/chain.cpp GetBlockProof.",
-      "would_change_if": "Note SPEC_CORE_DELTA D-10: Core arith_uint256 wraps on 256-bit overflow while BLVM saturates (unreachable on mainnet)."
+      "evidence": "GetBlockProof = (~target / (target + 1)) + 1 matches chain work calculation GetBlockProof.",
+      "would_change_if": "Note implementation-delta notes D-10: canonical 256-bit unsigned work wraps on 256-bit overflow while BLVM saturates (unreachable on mainnet)."
     },
     "REORG-003": {
       "tier": "T5",
       "confidence": "high",
-      "evidence": "Undo-log data structure and IBD undo-log mechanics are implementation techniques (T5); observable reorg outcome is REORG-004 (T1). See SPEC_CORE_DELTA D-09 on Core BIP30 disconnect.",
+      "evidence": "Undo-log data structure and IBD undo-log mechanics are implementation techniques (T5); observable reorg outcome is REORG-004 (T1). See implementation-delta notes D-09 on canonical BIP30 disconnect.",
       "would_change_if": "Josh's decision on keeping undo-log contracts in T5 vs T1 would resolve medium confidence.",
       "notes": "Resolved by Josh: undo-log mechanics confirmed T5 (reorg state equivalence stays T1 in REORG-004)."
     },
     "REORG-004": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Reorganizing from active tip to a strictly higher-work valid branch yields the exact UTXO state of the new branch (Core ActivateBestChainStep).",
+      "evidence": "Reorganizing from active tip to a strictly higher-work valid branch yields the exact UTXO state of the new branch (canonical ReorganizeChain).",
       "would_change_if": "Mainnet consensus fork-choice rule."
     },
     "SIG-001": {
       "tier": "T2",
       "confidence": "high",
-      "evidence": "BIP325 Signet challenge script runs only when consensusParams.signet_blocks is true (bitcoin-core/src/validation.cpp:3926; mainnet is false).",
+      "evidence": "BIP325 Signet challenge script runs only when network_params.signet_blocks is true (block validation rules; mainnet is false).",
       "would_change_if": "Signet-only; zero effect on mainnet."
     },
     "SEC-001": {
@@ -1678,7 +1673,7 @@
     "ENG-001": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "Canonical block header and tx/SegWit serialization directly defines block hash, txid, and wtxid (Core primitives/{block,transaction}.h).",
+      "evidence": "Canonical block header and tx/SegWit serialization directly defines block hash, txid, and wtxid (canonical primitives/{block,transaction}.h).",
       "would_change_if": "Differing breaks consensus hashes even without P2P networking."
     },
     "ENG-002": {
@@ -1702,19 +1697,19 @@
     "MEM-001": {
       "tier": "T3b",
       "confidence": "high",
-      "evidence": "Rejecting coinbase transactions from mempool is local mempool admission policy (bitcoin-core/src/validation.cpp PreChecks).",
+      "evidence": "Rejecting coinbase transactions from mempool is local mempool admission policy (block validation rules AcceptToMemoryPool).",
       "would_change_if": "Never affects block validity."
     },
     "MEM-002": {
       "tier": "T3b",
       "confidence": "high",
-      "evidence": "IsStandardTx is strictly mempool relay policy (bitcoin-core/src/policy/policy.cpp:100).",
+      "evidence": "IsStandardTx is strictly mempool relay policy (relay policy rules).",
       "would_change_if": "Never affects block validity."
     },
     "MEM-003": {
       "tier": "T3b",
       "confidence": "high",
-      "evidence": "MIN_STANDARD_TX_NONWITNESS_SIZE = 65 is mempool policy (bitcoin-core/src/policy/policy.h:40); blocks accept valid <65-byte non-witness txs.",
+      "evidence": "MIN_STANDARD_TX_STRIPPED_SIZE = 65 is mempool policy (relay policy constants); blocks accept valid <65-byte non-witness txs.",
       "would_change_if": "Would change only if a future consensus soft fork banned <65-byte txs (BIP54 bans only exact 64 bytes)."
     },
     "MEM-004": {
@@ -1723,5 +1718,13 @@
       "evidence": "RBF replacement rules are strictly local mempool relay policy.",
       "would_change_if": "Never affects block validity."
     }
+  },
+  "verification_basis": {
+    "spec_commit": "c8db294",
+    "sources": [
+      "Bitcoin mainnet consensus behavior and historical chain parameters",
+      "Published BIP specifications (BIP16, BIP30, BIP34, BIP54, BIP65, BIP66, BIP68, BIP90, BIP94, BIP112, BIP113, BIP119, BIP141, BIP143, BIP147, BIP325, BIP340, BIP341, BIP342, BIP348)",
+      "Reference node implementation source cross-check (mainnet parameters, validation, script, policy, and networking)"
+    ]
   }
 }

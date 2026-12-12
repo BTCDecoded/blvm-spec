@@ -5,5 +5,7 @@ import SpecLock.Tx
 import SpecLock.Sighash
 import SpecLock.Chain
 import SpecLock.Locktime
+import SpecLock.ScriptNum
+import SpecLock.Witness
 import SpecLock.Assumptions
 import SpecLock.Defeq

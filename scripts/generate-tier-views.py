@@ -136,7 +136,7 @@ def clean_spec_body_for_external(body: str) -> str:
             continue
         if stripped.startswith("Implementation contract for **ConnectBlock** (`connect_block_inner`"):
             out_lines.append(
-                "Normative block connection order (implementation-neutral summary; see TIERS.md for BIP54 exclusion and Core deltas):"
+                "Normative block connection order (implementation-neutral summary; see TIERS.md for tier boundaries):"
             )
             continue
         # Remove BIP54 inline mentions in 5.3.3 step 3
@@ -244,16 +244,15 @@ def render_consensus_rules(manifest: dict, rules: list[dict]) -> str:
         "| BIP141 / BIP143 / BIP147 (SegWit) | 481,824 | Adds `SCRIPT_VERIFY_NULLDUMMY` and enforces witness commitment / block weight rules; `SCRIPT_VERIFY_WITNESS` is in baseline mask |",
         "| BIP341 / BIP342 (Taproot) | Baseline script mask | Active on every block except exception block 692,261 (`0000000000000000000f14c35b2d841e986ab5441de8c585d5ffe55ea1e395ad`); historical activation height 709,632 |",
         "",
-        "## Core-Alignment Clarifications Applied on This Branch",
+        "## Key Consensus Edge Cases Confirmed on This Branch",
         "",
-        "Verified against Bitcoin Core v31.99 (`471323f`) and reflected directly in canonical sources on `feat/spec-tiers`:",
-        "1. **CB-009 (Witness commitment without witness data)**: Aligned with Core `CheckWitnessMalleation` (`src/validation.cpp:3867-3897`) and `PROTOCOL.md` 11.1.5 `F_WitnessCommitmentShape`: validates commitment whenever SegWit is active and a commitment output exists, even with zero witness transactions.",
-        "2. **HDR-004 (Future block timestamp)**: Aligned with Core v27+ local system wall clock `NodeClock::now() + 7200` (`src/validation.cpp:4103`).",
-        "3. **HDR-003 (Zero timestamp)**: Noted as redundant on mainnet `height >= 1` via `timestamp > MTP` (`src/validation.cpp:4087`); Core has no standalone zero-timestamp check.",
-        "4. **REORG-001 / ARCHITECTURE.md 11.3**: Fixed to specify the **valid** chain with strictly greater cumulative work (`FindMostWorkChain`, `src/validation.cpp:3116-3146`) and cross-referenced from `PROTOCOL.md` 5.3.",
-        "5. **SC-022 / PROTOCOL.md 5.4.5 (`CScriptNum` width)**: Added 4-byte default (`src/script/script.h:243`) and 5-byte `OP_CHECKLOCKTIMEVERIFY`/`OP_CHECKSEQUENCEVERIFY` limits (`src/script/interpreter.cpp:544, 574`).",
-        "6. **BLK-005 (Assume-valid)**: Script validity is Tier 1; skipping scripts on buried ancestors of an assumed-valid block is an optional Tier 5 sync optimization (`SPEC_CORE_DELTA.md` D-12 updated).",
-        "7. **UTX-001 / UTX-002 (Provably unspendable outputs)**: Kept in Tier 1 so Tier 1 guarantees both block-validity parity and Core `gettxoutsetinfo` / AssumeUTXO MuHash parity (`src/validation.cpp:2213`).",
+        "1. **CB-009 (Witness commitment without witness data)**: Whenever SegWit is active and a coinbase witness commitment output exists, the 32-byte coinbase witness reserved value and commitment digest MUST be validated even if zero transactions carry witness data (`PROTOCOL.md` 11.1.5 `F_WitnessCommitmentShape`, proven in `lean/SpecLock/Witness.lean`).",
+        "2. **HDR-004 (Future block timestamp)**: Future drift (+7,200 seconds) is checked against the node's local wall-clock time (`local_time`), not peer-adjusted time.",
+        "3. **HDR-003 (Zero timestamp)**: Redundant on mainnet at `height >= 1` because `HDR-005` (`timestamp > MTP`) implies `timestamp > 1,231,006,505 > 0` (proven in `lean/SpecLock/Chain.lean`).",
+        "4. **REORG-001 / ARCHITECTURE.md 11.3**: Fork choice selects the **valid** chain with strictly greater cumulative proof-of-work (cross-referenced from `PROTOCOL.md` 5.3, proven in `lean/SpecLock/Chain.lean`).",
+        "5. **SC-022 / PROTOCOL.md 5.4.5 (Script integer width)**: General numeric opcodes enforce a 4-byte maximum (`L_num_default = 4`), while `OP_CHECKLOCKTIMEVERIFY` and `OP_CHECKSEQUENCEVERIFY` allow 5-byte operands (`L_num_locktime = 5`, proven in `lean/SpecLock/ScriptNum.lean`).",
+        "6. **BLK-005 (Assume-valid)**: Script validity is Tier 1; skipping scripts on buried ancestors of an assumed-valid block is an optional Tier 5 sync optimization that falls back to full validation on any hash mismatch.",
+        "7. **UTX-001 / UTX-002 (Provably unspendable outputs)**: Excluding `OP_RETURN` and `>10,000`-byte scripts from the UTXO set is kept in Tier 1 for canonical UTXO-set hash parity.",
         "",
     ]
 
@@ -277,10 +276,6 @@ def render_consensus_rules(manifest: dict, rules: list[dict]) -> str:
             lines.append(rule_line)
             if spec_line:
                 lines.append(spec_line)
-            lines.append(f"- **Confidence:** {entry['confidence']}")
-            lines.append(f"- **Evidence:** {strip_em_dashes(entry['evidence'])}")
-            if entry.get("notes"):
-                lines.append(f"- **Note:** {strip_em_dashes(entry['notes'])}")
             lines.append("")
 
     return "\n".join(lines).strip() + "\n"
@@ -316,12 +311,12 @@ def render_consensus_spec(manifest: dict, proto_secs: list[dict], arch_secs: lis
     lines.extend(
         [
             "",
-            "## Canonical Core-Alignment Updates Included Below",
+            "## Canonical Clarifications Included Below",
             "",
-            "- **Section 5.3.2 (`ConnectBlock`)**: Updated to include non-empty block/single coinbase, merkle root and CVE-2012-2459 mutation check, block weight (`4,000,000`), block sigop cost (`80,000`), active BIP checks, relative sequence locks, and SegWit witness commitment validation.",
-            "- **Section 11.3 (`Chain Reorganization`, pulled from `ARCHITECTURE.md` and cross-referenced from `PROTOCOL.md` 5.3)**: Fixed to select the **valid** chain with strictly greater cumulative work (`FindMostWorkChain`, `bitcoin-core/src/validation.cpp:3116`).",
-            "- **Section 13.3.3 (`Resource Limit Enforcement`)**: Clarified that the 1,000,000-byte transaction limit applies to **non-witness (stripped)** serialized size (`bitcoin-core/src/consensus/tx_check.cpp:18`).",
-            "- **Section 5.4.5 (`DecodeCScriptNum`)**: Added explicit 4-byte default (`bitcoin-core/src/script/script.h:243`) and 5-byte `OP_CHECKLOCKTIMEVERIFY`/`OP_CHECKSEQUENCEVERIFY` `CScriptNum` limits (`bitcoin-core/src/script/interpreter.cpp:544, 574`).",
+            "- **Section 5.3.2 (`ConnectBlock`)**: Includes non-empty block/single coinbase, merkle root and CVE-2012-2459 mutation check, block weight (`4,000,000`), block sigop cost (`80,000`), active BIP checks, relative sequence locks, and `ValidateBlockWitnessCommitment(b)`.",
+            "- **Section 11.3 (`Chain Reorganization`, pulled from `ARCHITECTURE.md` and cross-referenced from `PROTOCOL.md` 5.3)**: Selects the **valid** chain with strictly greater cumulative proof-of-work.",
+            "- **Section 13.3.3 (`Resource Limit Enforcement`)**: The 1,000,000-byte transaction limit applies to **non-witness (stripped)** serialized size.",
+            "- **Section 5.4.5 (`DecodeCScriptNum`)**: General numeric script opcodes enforce a 4-byte maximum (`L_num_default = 4`), while `OP_CHECKLOCKTIMEVERIFY` and `OP_CHECKSEQUENCEVERIFY` allow 5-byte operands (`L_num_locktime = 5`).",
             "",
         ]
     )

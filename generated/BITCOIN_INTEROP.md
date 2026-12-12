@@ -139,7 +139,7 @@ A transaction $tx$ is accepted to the mempool if and only if:
 ### 9.2 Standard Transaction Rules
 
 *Source: `PROTOCOL.md` section 9.2 | Tier: T3b | Confidence: high*
-*Editorial note: Matches Core v30+/v31.99 100,000-byte OP_RETURN limit, contradicting outdated SPEC_CORE_DELTA.md D-05.*
+*Editorial note: Matches modern mainnet relay policy 100,000-byte OP_RETURN limit, contradicting outdated implementation-delta notes.md D-05.*
 
 **IsStandardTx**: $\mathcal{TX} \rightarrow \{\text{true}, \text{false}\}$
 
@@ -187,13 +187,13 @@ Transaction $tx_2$ can replace $tx_1$ if:
 ### SC-014 (T3b (Relay and Mempool Policy))
 - **Rule:** Under SCRIPT_VERIFY_MINIMALIF, IF/NOTIF condition bytes MUST be empty or exactly 0x01.
 - **Confidence:** high
-- **Evidence:** bitcoin-core/src/script/interpreter.cpp:621 explicitly states: 'Under witness v0 rules it is only a policy rule, enabled through SCRIPT_VERIFY_MINIMALIF' (src/policy/policy.h:123; absent from GetBlockScriptFlags at validation.cpp:2249-2285). Tapscript minimal-IF is T1 in TAP-013.
+- **Evidence:** script interpreter rules explicitly states: 'Under witness v0 rules it is only a policy rule, enabled through SCRIPT_VERIFY_MINIMALIF' (relay policy constants; absent from BlockScriptFlags at block validation rules). Tapscript minimal-IF is T1 in TAP-013.
 - **Note:** Resolved by Josh: confirmed T3b relay policy for WitnessV0 SCRIPT_VERIFY_MINIMALIF (Tapscript minimal-IF stays T1 in TAP-013).
 
 ### CTX-009 (T3b (Relay and Mempool Policy))
 - **Rule:** Mempool admission MUST require absolute and relative locktimes satisfied at chain tip.
 - **Confidence:** high
-- **Evidence:** CheckFinalTxAtTip (bitcoin-core/src/validation.cpp:148, 816) is mempool admission policy; block finality is CTX-015.
+- **Evidence:** CheckFinalTxAtTip (block validation rules, 816) is mempool admission policy; block finality is CTX-015.
 
 ### SEG-002 (T3b (Relay and Mempool Policy))
 - **Rule:** Virtual size MUST satisfy weight/4 ≤ vsize ≤ weight/4 + 1.
@@ -203,17 +203,17 @@ Transaction $tx_2$ can replace $tx_1$ if:
 ### MEM-001 (T3b (Relay and Mempool Policy))
 - **Rule:** Coinbase transactions MUST NOT be accepted to the mempool.
 - **Confidence:** high
-- **Evidence:** Rejecting coinbase transactions from mempool is local mempool admission policy (bitcoin-core/src/validation.cpp PreChecks).
+- **Evidence:** Rejecting coinbase transactions from mempool is local mempool admission policy (block validation rules AcceptToMemoryPool).
 
 ### MEM-002 (T3b (Relay and Mempool Policy))
 - **Rule:** Mempool transactions MUST pass CheckTransaction and IsStandardTx.
 - **Confidence:** high
-- **Evidence:** IsStandardTx is strictly mempool relay policy (bitcoin-core/src/policy/policy.cpp:100).
+- **Evidence:** IsStandardTx is strictly mempool relay policy (relay policy rules).
 
 ### MEM-003 (T3b (Relay and Mempool Policy))
 - **Rule:** Non-witness serialized size MUST be ≥ 65 bytes for mempool acceptance.
 - **Confidence:** high
-- **Evidence:** MIN_STANDARD_TX_NONWITNESS_SIZE = 65 is mempool policy (bitcoin-core/src/policy/policy.h:40); blocks accept valid <65-byte non-witness txs.
+- **Evidence:** MIN_STANDARD_TX_STRIPPED_SIZE = 65 is mempool policy (relay policy constants); blocks accept valid <65-byte non-witness txs.
 
 ### MEM-004 (T3b (Relay and Mempool Policy))
 - **Rule:** RBF replacement MUST require conflicting prevouts and a higher fee rate. Conservative mode also requires a signal (`nSequence < SEQUENCE_FINAL`). Standard mode does not.

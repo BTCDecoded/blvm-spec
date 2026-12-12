@@ -50,14 +50,14 @@ Rules H01–H08 from Orange Paper [§5.3.1](PROTOCOL.md#531-header-validation).
 ### HDR-003
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** A block header timestamp MUST NOT be zero. (Note: redundant on mainnet at height >= 1 because HDR-005 implies timestamp > MTP >= 1,231,006,505 > 0; Bitcoin Core has no standalone zero-timestamp check.)
+- **Rule:** A block header timestamp MUST NOT be zero. (Note: redundant on mainnet at height >= 1 because HDR-005 implies timestamp > MTP >= 1,231,006,505 > 0.)
 - **Specification:** [§5.3.1](PROTOCOL.md#531-header-validation) H03. Unconditional; enforced even without `TimeContext` (§5.3.1 Notes).
 - **Implementation:** `block::header::validate_block_header` — Z3-verified (spec_locked)
 
 ### HDR-004
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** A block header timestamp MUST NOT exceed local system wall-clock time plus 7,200 seconds (T_future; matches Bitcoin Core v27+ `NodeClock::now() + MAX_FUTURE_BLOCK_TIME`).
+- **Rule:** A block header timestamp MUST NOT exceed local wall-clock time plus 7,200 seconds ($T_{\text{future}}$).
 - **Specification:** [§5.3.1](PROTOCOL.md#531-header-validation) H04, [§4.4](PROTOCOL.md#44-difficulty-constants) T_future. Requires `TimeContext`. Connect supplies that context, including during initial block download. A missing parent header above height 0 rejects the block (§5.3.1 Notes).
 - **Implementation:** `block::header::validate_block_header` — Z3-verified (spec_locked)
 
@@ -558,7 +558,7 @@ Script execution, flags, and signature-operation counting.
 ### SC-022
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** CScriptNum decoding MUST treat empty bytes as zero (including OP_CHECKMULTISIG m and n), enforce a 4-byte maximum for general numeric script opcodes (`nDefaultMaxNumSize = 4`), and allow up to 5-byte operands for OP_CHECKLOCKTIMEVERIFY and OP_CHECKSEQUENCEVERIFY.
+- **Rule:** Script integer decoding (CScriptNum) MUST treat empty bytes as zero (including OP_CHECKMULTISIG m and n), enforce a 4-byte maximum for general numeric script opcodes ($L_{\text{num\_default}} = 4$), and allow up to 5-byte operands for OP_CHECKLOCKTIMEVERIFY and OP_CHECKSEQUENCEVERIFY ($L_{\text{num\_locktime}} = 5$).
 - **Specification:** [§5.4.5.1](PROTOCOL.md#545-bip147-nulldummy-enforcement) **Theorem 5.4.5.1**, DecodeCScriptNum
 - **Implementation:** `script::script_num_decode` — Z3-verified (spec_locked)
 
