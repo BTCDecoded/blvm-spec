@@ -79,14 +79,13 @@ separately.
 
 | Field | Detail |
 |---|---|
-| Bitcoin Core | Policy rejects transactions with more than one OP_RETURN output |
-| BLVM | `mempool.rs::is_standard_tx` rejects transactions with `> 1` OP_RETURN |
+| Bitcoin Core | Historical Core (< v30) rejected >1 OP_RETURN in policy; Core v30+ (`src/policy/policy.cpp`) permits multiple OP_RETURN outputs within `datacarrier_bytes_left` (default 100,000 bytes) |
+| BLVM | `mempool.rs::is_standard_tx` rejects transactions with `> 1` OP_RETURN (configurable policy) |
 | Files | `mempool.rs` |
-| Status | Policy rule — consensus accepts multiple OP_RETURN; policy does not |
+| Status | Policy rule (Tier 3b); consensus accepts multiple OP_RETURN outputs in blocks |
 
 **Rationale:** This is a *policy* rule enforced in the mempool, not a consensus rule.
-Blocks can contain multiple OP_RETURN outputs and remain valid.  BLVM follows Bitcoin
-Core's standard-transaction policy here.
+Blocks can contain multiple OP_RETURN outputs and remain valid. BLVM's default standardness check retains the stricter pre-v30 single-OP_RETURN relay policy.
 
 ---
 
@@ -181,12 +180,13 @@ without heuristics.
 
 | Field | Detail |
 |---|---|
-| Rule | Script verification is skipped for an ancestor of the assumed-valid block, under the best header, with two weeks of work above it. Signature-operation cost is still counted. |
-| BLVM consensus | `assume_valid_skips_signatures` requires that burial flag. |
-| BLVM node | `connect_block_ibd_with_undo` is called with the burial flag false (`parallel_ibd/mod.rs`). No best header is recorded on that path, so the skip does not run. A different hash at the pin height is still refused. |
-| Status | Recorded. The node is not changed. |
+| Rule | Optional local sync optimization (Tier 5): script verification may be skipped for an ancestor of an assumed-valid block under the best header with two weeks of work above it. Signature-operation cost is still counted. |
+| Bitcoin Core | Never treats `defaultAssumeValid` as a checkpoint; if the hash at that height does not match, Core falls back to validating all scripts. |
+| BLVM consensus | `assume_valid_skips_signatures` requires the burial flag and does not reject a block on hash mismatch (matches Core after `blvm-consensus#69`). |
+| BLVM node | `connect_block_ibd_with_undo` is called with the burial flag false (`parallel_ibd/mod.rs`). No best header is recorded on that path, so the skip does not run and all scripts are validated. |
+| Status | Aligned with Core non-checkpoint semantics; skip remains an optional optimization. |
 
-**Rationale:** `BLK-005` states the skip. The node keeps the skip closed because it does not have the best-header work that the flag needs.
+**Rationale:** Validating all scripts (Tier 1) and skipping buried ancestors of an assumed-valid block (Tier 5 optimization) reach the same mainnet validity verdict. Neither Core nor BLVM rejects a competing chain solely because a block at the assume-valid height has a different hash.
 
 ---
 

@@ -69,6 +69,101 @@ theorem reorg_orders_by_work (candidate current : List Nat)
   intro h
   simp [shouldReorganize, h]
 
+/-- Fork choice requires both a valid candidate chain and strictly greater cumulative work. -/
+@[spec_lock "ARCHITECTURE.md#ShouldReorganize#valid"]
+def shouldReorganizeValid (candidateValid : Bool) (candidate current : Nat) : Bool :=
+  candidateValid && decide (current < candidate)
+
+@[spec_lock "ARCHITECTURE.md#ShouldReorganize#rejects-invalid"]
+theorem reorg_rejects_invalid_candidate (candidate current : Nat) :
+    shouldReorganizeValid false candidate current = false := by
+  rfl
+
+@[spec_lock "ARCHITECTURE.md#ShouldReorganize#accepts-valid-more-work"]
+theorem reorg_accepts_valid_greater_work (candidate current : List Nat)
+    (_a : BlockAssumptions) :
+    chainWork current < chainWork candidate →
+      shouldReorganizeValid true (chainWork candidate) (chainWork current) = true := by
+  intro h
+  simp [shouldReorganizeValid, h]
+
+/-- Header timestamp non-zero (H03) follows from strict MTP inequality (H05) whenever MTP > 0. -/
+@[spec_lock "PROTOCOL.md#5.3.1#H03-H05"]
+theorem header_nonzero_from_mtp (mtp ts : Nat) (hmtp : 0 < mtp) (hafter : mtp < ts) :
+    ts ≠ 0 := by
+  exact Nat.ne_of_gt (Nat.lt_trans hmtp hafter)
+
+def Wmax : Nat := 4000000
+def Smax : Nat := 80000
+
+structure BlockChecks where
+  txCount : Nat
+  firstIsCoinbase : Bool
+  laterHasCoinbase : Bool
+  headerValid : Bool
+  merkleMatches : Bool
+  merkleMutated : Bool
+  blockWeight : Nat
+  blockSigOpCost : Nat
+  txsFinal : Bool
+  activeBipsValid : Bool
+  sequenceLocksValid : Bool
+  witnessCommitmentValid : Bool
+  txsValid : Bool
+  inputsValid : Bool
+  scriptsValid : Bool
+  coinbaseValue : Nat
+  maxCoinbaseAllowed : Nat
+
+/-- Consensus block acceptance predicate mirroring the expanded ConnectBlock piecewise definition (§5.3.2). -/
+@[spec_lock "PROTOCOL.md#5.3.2#ConnectBlock"]
+def connectBlockValid (b : BlockChecks) : Bool :=
+  decide (b.txCount > 0) &&
+  b.firstIsCoinbase &&
+  !b.laterHasCoinbase &&
+  b.headerValid &&
+  b.merkleMatches &&
+  !b.merkleMutated &&
+  decide (b.blockWeight ≤ Wmax) &&
+  decide (b.blockSigOpCost ≤ Smax) &&
+  b.txsFinal &&
+  b.activeBipsValid &&
+  b.sequenceLocksValid &&
+  b.witnessCommitmentValid &&
+  b.txsValid &&
+  b.inputsValid &&
+  b.scriptsValid &&
+  decide (b.coinbaseValue ≤ b.maxCoinbaseAllowed)
+
+theorem connectBlock_rejects_empty (b : BlockChecks) (h : b.txCount = 0) :
+    connectBlockValid b = false := by
+  simp [connectBlockValid, h]
+
+theorem connectBlock_rejects_excess_weight (b : BlockChecks) (h : Wmax < b.blockWeight) :
+    connectBlockValid b = false := by
+  have hnot : ¬ b.blockWeight ≤ Wmax := Nat.not_le.mpr h
+  simp [connectBlockValid, hnot]
+
+theorem connectBlock_rejects_excess_sigops (b : BlockChecks) (h : Smax < b.blockSigOpCost) :
+    connectBlockValid b = false := by
+  have hnot : ¬ b.blockSigOpCost ≤ Smax := Nat.not_le.mpr h
+  simp [connectBlockValid, hnot]
+
+theorem connectBlock_rejects_merkle_mutation (b : BlockChecks) (h : b.merkleMutated = true) :
+    connectBlockValid b = false := by
+  simp [connectBlockValid, h]
+
+theorem connectBlock_rejects_invalid_witness_commitment (b : BlockChecks)
+    (h : b.witnessCommitmentValid = false) :
+    connectBlockValid b = false := by
+  simp [connectBlockValid, h]
+
+theorem connectBlock_rejects_coinbase_overflow (b : BlockChecks)
+    (h : b.maxCoinbaseAllowed < b.coinbaseValue) :
+    connectBlockValid b = false := by
+  have hnot : ¬ b.coinbaseValue ≤ b.maxCoinbaseAllowed := Nat.not_le.mpr h
+  simp [connectBlockValid, hnot]
+
 /-- Timespan clamp. The factor-of-4 bound is the defining property. -/
 @[spec_lock "PROTOCOL.md#def:ClampTime"]
 def clampTime (raw expected : Nat) : Nat :=
