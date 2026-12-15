@@ -1,8 +1,8 @@
 {
-  "version": "0.0.0-dev+e46a86b",
-  "git_describe": "e46a86b",
-  "sha": "e46a86bda06cf81ee6c1bc3a35e2d1a2da21c5a5",
-  "ref": "main",
-  "content_sha256": "0060d6a494f6efb5af73413aacb5b25942da0e62893d24d517459132e8c4806a",
-  "generated_at": "2026-12-12T03:13:16.688Z"
+  "version": "0.0.0-dev+ab56eb8",
+  "git_describe": "ab56eb8",
+  "sha": "ab56eb8e418f9aa6ec85b8ff71a73644f6002208",
+  "ref": "docs/unstated-script-rules",
+  "content_sha256": "62c0e060a5233c7cba907660a1c06985a6d52581b38f69ee7bac73b1ba540535",
+  "generated_at": "2026-12-15T19:58:14.662Z"
 }
