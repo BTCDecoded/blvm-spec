@@ -246,8 +246,8 @@ BLVM Rust paths and Z3 verification lines are stripped here. Rule IDs are preser
 - **Specification:** [§5.2](PROTOCOL.md#52-script-execution) EvalScript, [§8.3](PROTOCOL.md#83-cryptographic-security) ScriptSecure, **Theorem 8.4**
 
 ### SC-004
-- **Rule:** A stack item MUST NOT exceed L_element (520) bytes. A P2WSH spend MUST apply that limit to every witness element except the last. The last element is the witness script and MUST NOT exceed L_script (10,000) bytes. A P2WPKH spend MUST apply 520 bytes to both witness elements.
-- **Specification:** [§4.3](PROTOCOL.md#43-script-constants) L_element, [§11.1.2](PROTOCOL.md#1112-witness-structure-validation)
+- **Rule:** A stack item MUST NOT exceed L_element (520) bytes. A P2WSH spend MUST apply that limit to every witness element except the last. The last element is the witness script and MUST NOT exceed L_script (10,000) bytes. A P2WPKH spend MUST apply 520 bytes to both witness elements. When a script is executed, a data push of more than L_element bytes MUST fail it, including a push in a branch not taken. A tapscript that succeeds by an OP_SUCCESS opcode is not executed (`TAP-010`).
+- **Specification:** [§4.3](PROTOCOL.md#43-script-constants) L_element, [§5.2](PROTOCOL.md#52-script-execution) EvalScript, [§11.1.2](PROTOCOL.md#1112-witness-structure-validation)
 
 ### SC-005
 - **Rule:** When SCRIPT_VERIFY_P2SH is active and scriptPubKey is P2SH, scriptSig MUST pass push-only validation before execution.
