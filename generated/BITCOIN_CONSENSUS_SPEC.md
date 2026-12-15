@@ -434,7 +434,7 @@ A false result from `OP_EQUAL`, `OP_CHECKSIG`, or `OP_CHECKMULTISIG` is the empt
 - Execution order: $result$ executes $ss$ first, then $spk$, then $w$ if present
 - Stack initialization: $result$ starts with empty stack for $ss$ execution
 - Final stack condition: $result = \text{true} \implies$ the stack is non-empty and its top item is non-zero. Exactly one item is required for witness v0, tapscript, and CLEANSTACK.
-- $\text{OP\_ELSE}$ inverts the open conditional's execution flag, including a second $\text{OP\_ELSE}$ in that conditional. $\text{OP\_ELSE}$ with an empty control stack fails.
+- $\text{OP\_ELSE}$ inverts the open conditional's execution flag, including a second $\text{OP\_ELSE}$ in that conditional. $\text{OP\_ELSE}$ with an empty control stack fails. $\text{OP\_ENDIF}$ closes the innermost open conditional, and with an empty control stack it fails. A script that ends with a conditional still open fails. Each script is run with a control stack of its own, so a conditional opened in the scriptSig is not closed by the scriptPubKey. A tapscript that succeeds by an OP_SUCCESS opcode ([§5.2.1](#521-p2sh-push-only-validation)) is not run, so these failures do not arise in it.
 
 **VerifyScript**: $\mathcal{SC} \times \mathcal{SC} \times \mathcal{W} \times \mathbb{N} \rightarrow \{\text{true}, \text{false}\}$
 
