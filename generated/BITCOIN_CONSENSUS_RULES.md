@@ -302,7 +302,7 @@ BLVM Rust paths and Z3 verification lines are stripped here. Rule IDs are preser
 - **Specification:** [§5.2](PROTOCOL.md#52-script-execution) VerifyScript step 4
 
 ### SC-024
-- **Rule:** OP_ELSE without a matching OP_IF or OP_NOTIF MUST fail. Each OP_ELSE in an open conditional inverts whether that branch executes, including a second OP_ELSE.
+- **Rule:** OP_ELSE without a matching OP_IF or OP_NOTIF MUST fail. Each OP_ELSE in an open conditional inverts whether that branch executes, including a second OP_ELSE. OP_ENDIF without a matching OP_IF or OP_NOTIF MUST fail. A script that ends with a conditional still open MUST fail. A conditional does not carry from one script to the next. A tapscript that succeeds by an OP_SUCCESS opcode is not executed (`TAP-010`).
 - **Specification:** [§5.2](PROTOCOL.md#52-script-execution) EvalScript
 
 ## 6. UTXO Set Transitions
