@@ -2226,7 +2226,7 @@ For transaction $tx$, flags $f$, previous heights $ph \in [\mathbb{N}]$, and rec
 $$\text{CalculateSequenceLocks}(tx, f, ph, rh) = (\text{min\_height}, \text{min\_time})$$
 
 Where:
-- BIP68 is only enforced if the low 32 bits of $tx.\text{version}$, read as an unsigned integer, are at least 2 and $(f \land 0x01) \neq 0$. Wire `0xffffffff` is $2^{32}-1$ and enables the lock. Wire `0x80000000` is $2^{31}$ and enables the lock.
+- BIP68 is only enforced if the low 32 bits of $tx.\text{version}$, read as an unsigned integer, are at least 2 and $(f \land 0x01) \neq 0$. Here $f$ is the locktime flag word, and its bit $0x01$ is `LOCKTIME_VERIFY_SEQUENCE`. It is not the script flag word of [§5.2.5](#525-script-verification-flags), where $0x01$ is `SCRIPT_VERIFY_P2SH`. Block connection sets `LOCKTIME_VERIFY_SEQUENCE` from the `csv` deployment height (mainnet: 419,328) and not below it. Wire `0xffffffff` is $2^{32}-1$ and enables the lock. Wire `0x80000000` is $2^{31}$ and enables the lock.
 - For each input $i \in tx.\text{inputs}$:
   - If $\text{IsSequenceDisabled}(i.\text{sequence})$: skip input
   - If $\text{ExtractSequenceTypeFlag}(i.\text{sequence})$ (time-based):

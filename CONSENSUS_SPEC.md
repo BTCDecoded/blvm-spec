@@ -661,7 +661,7 @@ Height-dependent, time-dependent, and sequence-lock rules.
 ### CTX-004
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Sequence locks MUST only be enforced when tx.version ≥ 2 and CSV script flag (0x400) is active.
+- **Rule:** Sequence locks MUST only be enforced when tx.version ≥ 2 and LOCKTIME_VERIFY_SEQUENCE is set. Block connection sets it from the csv deployment height, the height at which the CSV script flag (0x400) is also set.
 - **Specification:** [§5.5](PROTOCOL.md#55-sequence-locks-bip68) CalculateSequenceLocks
 - **Implementation:** `sequence_locks::calculate_sequence_locks` — Z3-verified (spec_locked)
 
