@@ -481,7 +481,7 @@ Script execution, flags, and signature-operation counting.
 ### SC-011
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** When SCRIPT_VERIFY_NULLDUMMY is set, the extra stack element under the OP_CHECKMULTISIG or OP_CHECKMULTISIGVERIFY signatures MUST be zero-length. The opcode is the same check. OP_0 pushes that element. A one-byte 0x00 MUST fail. The check runs in the script being executed. `n` is the top stack item and `m` is under the `n` public keys.
+- **Rule:** When SCRIPT_VERIFY_NULLDUMMY is set, the extra stack element under the OP_CHECKMULTISIG or OP_CHECKMULTISIGVERIFY signatures MUST be zero-length. The opcode is the same check. OP_0 pushes that element. A one-byte 0x00 MUST fail. The check runs in the script being executed. `n` is the top stack item and `m` is under the `n` public keys. `n` MUST be from 0 to 20 and `m` MUST be from 0 to `n`. A count outside its range MUST fail the script, whether or not the flag is set.
 - **Specification:** [§5.4.5](PROTOCOL.md#545-bip147-nulldummy-enforcement) **Theorem 5.4.5**, **Theorem 5.4.5.1**
 - **Implementation:** `script::execute_opcode_with_context_full` — Z3 consensus-set `checkmultisig_stack`. `bip_validation::check_bip147` inspects a bare scriptPubKey and is not the connect path.
 

@@ -537,7 +537,7 @@ Formally: $\text{EvalScript}(script, S_0, f, sv) = \text{false} \iff \text{Execu
 **Formula** (**F_CheckMultisigCountsPubkeys**):
 $$result == 0$$
 
-When `OP_CHECKMULTISIG` or `OP_CHECKMULTISIGVERIFY` actually runs, outside tapscript, and the pubkey count $n$ decodes in $0..20$, $n$ is added to the opcode count. The opcode itself is already counted. A total above 201 fails the script. A count outside that range is not added. An unexecuted branch does not add $n$.
+When `OP_CHECKMULTISIG` or `OP_CHECKMULTISIGVERIFY` actually runs, outside tapscript, and the pubkey count $n$ decodes in $0..20$, $n$ is added to the opcode count. The opcode itself is already counted. A total above 201 fails the script. A count outside that range is not added, and it fails the script ([§5.4.5](#545-bip147-nulldummy-enforcement)). An unexecuted branch does not add $n$.
 
 > Lock. `_verify_f_checkmultisig_counts_pubkeys`.
 
@@ -1541,6 +1541,7 @@ Where $\text{DecodeLittleEndian}(bytes)$ decodes bytes as a minimal little-endia
 - CScriptNum decoding: $m = \text{DecodeCScriptNum}(m_{bytes})$ and $n = \text{DecodeCScriptNum}(n_{bytes})$ where $m_{bytes}$ and $n_{bytes}$ are the byte strings on the stack
 - Empty array handling: $|m_{bytes}| = 0 \implies m = 0$ (empty array decodes to 0)
 - Minimal encoding of $m_{bytes}$ and $n_{bytes}$ is `MINIMALDATA`. The block mask does not set that flag.
+- Count ranges: the script fails unless $0 \leq n \leq 20$ and $0 \leq m \leq n$. A negative count is not read as zero. `OP_CHECKMULTISIGVERIFY` is the same check.
 
 **Theorem 5.4.5** (BIP147 NULLDUMMY Enforcement): When `SCRIPT_VERIFY_NULLDUMMY` is set, the extra stack element under the `OP_CHECKMULTISIG` or `OP_CHECKMULTISIGVERIFY` signatures is zero-length. The opcode is the same check.
 

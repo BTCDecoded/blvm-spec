@@ -270,7 +270,7 @@ BLVM Rust paths and Z3 verification lines are stripped here. Rule IDs are preser
 - **Specification:** [§5.2.2](PROTOCOL.md#522-signature-operation-counting) CountWitnessSigOps, [§11.2.8](PROTOCOL.md#1128-tapscript-opcodes-and-sigop-counting-bip-342)
 
 ### SC-011
-- **Rule:** When SCRIPT_VERIFY_NULLDUMMY is set, the extra stack element under the OP_CHECKMULTISIG or OP_CHECKMULTISIGVERIFY signatures MUST be zero-length. The opcode is the same check. OP_0 pushes that element. A one-byte 0x00 MUST fail. The check runs in the script being executed. `n` is the top stack item and `m` is under the `n` public keys.
+- **Rule:** When SCRIPT_VERIFY_NULLDUMMY is set, the extra stack element under the OP_CHECKMULTISIG or OP_CHECKMULTISIGVERIFY signatures MUST be zero-length. The opcode is the same check. OP_0 pushes that element. A one-byte 0x00 MUST fail. The check runs in the script being executed. `n` is the top stack item and `m` is under the `n` public keys. `n` MUST be from 0 to 20 and `m` MUST be from 0 to `n`. A count outside its range MUST fail the script, whether or not the flag is set.
 - **Specification:** [§5.4.5](PROTOCOL.md#545-bip147-nulldummy-enforcement) **Theorem 5.4.5**, **Theorem 5.4.5.1**
 
 ### SC-012
