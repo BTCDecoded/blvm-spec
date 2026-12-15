@@ -525,9 +525,10 @@ $\text{EvalScript}(script, S_0, f) = \text{true}$ iff execution terminates witho
 Execution fails (yielding $\text{false}$) iff at any step:
 - $|stack| + |altstack| > L_{stack}$, or
 - operation count $c > L_{ops}$, or
+- a data push of more than $L_{element}$ bytes is read, in a branch that is executed or in one that is not, or
 - execution of $op$ on stack $S$ fails.
 
-Formally: $\text{EvalScript}(script, S_0, f, sv) = \text{false} \iff \text{Execute}(script, S_0, f, sv) \downarrow \land (\text{Overflow} \lor \text{OverOps} \lor \text{OpFail})$, where $\downarrow$ indicates termination and the disjunction holds at some step.
+Formally: $\text{EvalScript}(script, S_0, f, sv) = \text{false} \iff \text{Execute}(script, S_0, f, sv) \downarrow \land (\text{Overflow} \lor \text{OverOps} \lor \text{OverPush} \lor \text{OpFail})$, where $\downarrow$ indicates termination and the disjunction holds at some step.
 
 **Resource limits by SigVersion**:
 - **Base** and **WitnessV0**: $|script| \leq L_{script} = 10{,}000$; non-push opcode count $c \leq L_{ops} = 201$.
