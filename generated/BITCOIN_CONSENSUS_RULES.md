@@ -504,7 +504,7 @@ BLVM Rust paths and Z3 verification lines are stripped here. Rule IDs are preser
 - **Specification:** [§11.1.5](PROTOCOL.md#1115-witness-commitment-validation) OP_RETURN format
 
 ### SEG-010
-- **Rule:** A witness item, including one empty item, on an input that does not spend a witness program MUST fail that spend.
+- **Rule:** A witness item, including one empty item, on an input that does not spend a witness program MUST fail that spend. An input that spends a witness program directly, not through P2SH, MUST have an empty scriptSig when SCRIPT_VERIFY_WITNESS is set, whatever the program's version.
 - **Specification:** [§11.1.2](PROTOCOL.md#1112-witness-structure-validation)
 
 ## 13. Taproot (BIP341/342)
