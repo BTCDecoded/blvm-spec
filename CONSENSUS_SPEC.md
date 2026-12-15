@@ -432,8 +432,8 @@ Script execution, flags, and signature-operation counting.
 ### SC-004
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** A stack item MUST NOT exceed L_element (520) bytes. A P2WSH spend MUST apply that limit to every witness element except the last. The last element is the witness script and MUST NOT exceed L_script (10,000) bytes. A P2WPKH spend MUST apply 520 bytes to both witness elements.
-- **Specification:** [§4.3](PROTOCOL.md#43-script-constants) L_element, [§11.1.2](PROTOCOL.md#1112-witness-structure-validation)
+- **Rule:** A stack item MUST NOT exceed L_element (520) bytes. A P2WSH spend MUST apply that limit to every witness element except the last. The last element is the witness script and MUST NOT exceed L_script (10,000) bytes. A P2WPKH spend MUST apply 520 bytes to both witness elements. When a script is executed, a data push of more than L_element bytes MUST fail it, including a push in a branch not taken. A tapscript that succeeds by an OP_SUCCESS opcode is not executed (`TAP-010`).
+- **Specification:** [§4.3](PROTOCOL.md#43-script-constants) L_element, [§5.2](PROTOCOL.md#52-script-execution) EvalScript, [§11.1.2](PROTOCOL.md#1112-witness-structure-validation)
 - **Implementation:** `script::verify_script_with_context_full` — Z3 consensus-set `witness_element_bound`. `witness::validate_segwit_witness_structure` checks every element, including the witness script, and is not the connect path.
 
 ### SC-005
