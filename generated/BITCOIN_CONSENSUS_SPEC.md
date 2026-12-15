@@ -2245,6 +2245,8 @@ A witness stack is absent exactly when it has no items. One empty item is still 
 
 A witness item, including one empty item, on an input that does not spend a witness program fails that spend.
 
+An input that spends a witness program directly, not through P2SH, has an empty scriptSig when `SCRIPT_VERIFY_WITNESS` is set. One byte of scriptSig fails that spend, whatever the program's version. A nested spend is the other case: its scriptSig is the canonical push of the redeem script ([§11.1.8](#1118-nested-segwit-p2wsh-in-p2sh-p2wpkh-in-p2sh)).
+
 #### 11.1.3 Witness Program Extraction
 
 *Source: `PROTOCOL.md` section 11.1.3 | Tier: T1 | Confidence: high*
