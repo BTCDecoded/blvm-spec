@@ -409,9 +409,10 @@ $\text{EvalScript}(script, S_0, f) = \text{true}$ iff execution terminates witho
 Execution fails (yielding $\text{false}$) iff at any step:
 - $|stack| + |altstack| > L_{stack}$, or
 - operation count $c > L_{ops}$, or
+- a data push of more than $L_{element}$ bytes is read, in a branch that is executed or in one that is not, or
 - execution of $op$ on stack $S$ fails.
 
-Formally: $\text{EvalScript}(script, S_0, f, sv) = \text{false} \iff \text{Execute}(script, S_0, f, sv) \downarrow \land (\text{Overflow} \lor \text{OverOps} \lor \text{OpFail})$, where $\downarrow$ indicates termination and the disjunction holds at some step.
+Formally: $\text{EvalScript}(script, S_0, f, sv) = \text{false} \iff \text{Execute}(script, S_0, f, sv) \downarrow \land (\text{Overflow} \lor \text{OverOps} \lor \text{OverPush} \lor \text{OpFail})$, where $\downarrow$ indicates termination and the disjunction holds at some step.
 
 **Resource limits by SigVersion**:
 - **Base** and **WitnessV0**: $|script| \leq L_{script} = 10{,}000$; non-push opcode count $c \leq L_{ops} = 201$.
@@ -420,7 +421,7 @@ Formally: $\text{EvalScript}(script, S_0, f, sv) = \text{false} \iff \text{Execu
 **Formula** (**F_CheckMultisigCountsPubkeys**):
 $$result == 0$$
 
-When `OP_CHECKMULTISIG` or `OP_CHECKMULTISIGVERIFY` actually runs, outside tapscript, and the pubkey count $n$ decodes in $0..20$, $n$ is added to the opcode count. The opcode itself is already counted. A total above 201 fails the script. A count outside that range is not added. An unexecuted branch does not add $n$.
+When `OP_CHECKMULTISIG` or `OP_CHECKMULTISIGVERIFY` actually runs, outside tapscript, and the pubkey count $n$ decodes in $0..20$, $n$ is added to the opcode count. The opcode itself is already counted. A total above 201 fails the script. A count outside that range is not added, and it fails the script ([§5.4.5](#545-bip147-nulldummy-enforcement)). An unexecuted branch does not add $n$.
 
 **Formula** (**F_FalseResultEmpty**):
 $$result == 0$$
@@ -433,7 +434,7 @@ A false result from `OP_EQUAL`, `OP_CHECKSIG`, or `OP_CHECKMULTISIG` is the empt
 - Execution order: $result$ executes $ss$ first, then $spk$, then $w$ if present
 - Stack initialization: $result$ starts with empty stack for $ss$ execution
 - Final stack condition: $result = \text{true} \implies$ the stack is non-empty and its top item is non-zero. Exactly one item is required for witness v0, tapscript, and CLEANSTACK.
-- $\text{OP\_ELSE}$ inverts the open conditional's execution flag, including a second $\text{OP\_ELSE}$ in that conditional. $\text{OP\_ELSE}$ with an empty control stack fails.
+- $\text{OP\_ELSE}$ inverts the open conditional's execution flag, including a second $\text{OP\_ELSE}$ in that conditional. $\text{OP\_ELSE}$ with an empty control stack fails. $\text{OP\_ENDIF}$ closes the innermost open conditional, and with an empty control stack it fails. A script that ends with a conditional still open fails. Each script is run with a control stack of its own, so a conditional opened in the scriptSig is not closed by the scriptPubKey. A tapscript that succeeds by an OP_SUCCESS opcode ([§5.2.1](#521-p2sh-push-only-validation)) is not run, so these failures do not arise in it.
 
 **VerifyScript**: $\mathcal{SC} \times \mathcal{SC} \times \mathcal{W} \times \mathbb{N} \rightarrow \{\text{true}, \text{false}\}$
 
@@ -1326,6 +1327,7 @@ Where $\text{DecodeLittleEndian}(bytes)$ decodes bytes as a minimal little-endia
 - CScriptNum decoding: $m = \text{DecodeCScriptNum}(m_{bytes})$ and $n = \text{DecodeCScriptNum}(n_{bytes})$ where $m_{bytes}$ and $n_{bytes}$ are the byte strings on the stack
 - Empty array handling: $|m_{bytes}| = 0 \implies m = 0$ (empty array decodes to 0)
 - Minimal encoding of $m_{bytes}$ and $n_{bytes}$ is `MINIMALDATA`. The block mask does not set that flag.
+- Count ranges: the script fails unless $0 \leq n \leq 20$ and $0 \leq m \leq n$. A negative count is not read as zero. `OP_CHECKMULTISIGVERIFY` is the same check.
 
 **Theorem 5.4.5** (BIP147 NULLDUMMY Enforcement): When `SCRIPT_VERIFY_NULLDUMMY` is set, the extra stack element under the `OP_CHECKMULTISIG` or `OP_CHECKMULTISIGVERIFY` signatures is zero-length. The opcode is the same check.
 
@@ -1625,7 +1627,7 @@ For transaction $tx$, flags $f$, previous heights $ph \in [\mathbb{N}]$, and rec
 $$\text{CalculateSequenceLocks}(tx, f, ph, rh) = (\text{min\_height}, \text{min\_time})$$
 
 Where:
-- BIP68 is only enforced if the low 32 bits of $tx.\text{version}$, read as an unsigned integer, are at least 2 and $(f \land 0x01) \neq 0$. Wire `0xffffffff` is $2^{32}-1$ and enables the lock. Wire `0x80000000` is $2^{31}$ and enables the lock.
+- BIP68 is only enforced if the low 32 bits of $tx.\text{version}$, read as an unsigned integer, are at least 2 and $(f \land 0x01) \neq 0$. Here $f$ is the locktime flag word, and its bit $0x01$ is `LOCKTIME_VERIFY_SEQUENCE`. It is not the script flag word of [§5.2.5](#525-script-verification-flags), where $0x01$ is `SCRIPT_VERIFY_P2SH`. Block connection sets `LOCKTIME_VERIFY_SEQUENCE` from the `csv` deployment height (mainnet: 419,328) and not below it. Wire `0xffffffff` is $2^{32}-1$ and enables the lock. Wire `0x80000000` is $2^{31}$ and enables the lock.
 - For each input $i \in tx.\text{inputs}$:
   - If $\text{IsSequenceDisabled}(i.\text{sequence})$: skip input
   - If $\text{ExtractSequenceTypeFlag}(i.\text{sequence})$ (time-based):
@@ -2242,6 +2244,8 @@ $$(len == 0) == result$$
 A witness stack is absent exactly when it has no items. One empty item is still present.
 
 A witness item, including one empty item, on an input that does not spend a witness program fails that spend.
+
+An input that spends a witness program directly, not through P2SH, has an empty scriptSig when `SCRIPT_VERIFY_WITNESS` is set. One byte of scriptSig fails that spend, whatever the program's version. A nested spend is the other case: its scriptSig is the canonical push of the redeem script ([§11.1.8](#1118-nested-segwit-p2wsh-in-p2sh-p2wpkh-in-p2sh)).
 
 #### 11.1.3 Witness Program Extraction
 
