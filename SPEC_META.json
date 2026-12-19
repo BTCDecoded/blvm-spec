@@ -1,8 +1,8 @@
 {
-  "version": "0.0.0-dev+e46a86b",
-  "git_describe": "e46a86b",
-  "sha": "e46a86bda06cf81ee6c1bc3a35e2d1a2da21c5a5",
-  "ref": "main",
-  "content_sha256": "0060d6a494f6efb5af73413aacb5b25942da0e62893d24d517459132e8c4806a",
-  "generated_at": "2026-12-12T03:13:16.688Z"
+  "version": "0.0.0-dev+5dae40e",
+  "git_describe": "5dae40e",
+  "sha": "5dae40ee112039ec9a87033e04d17e0733321986",
+  "ref": "docs/hashcover-pq-spec",
+  "content_sha256": "71eb2c9ef6ae8c0f15a25209c0e9f523e867f88381b51d7ac7ed6e9d9321b91f",
+  "generated_at": "2026-12-19T07:54:27.804Z"
 }
