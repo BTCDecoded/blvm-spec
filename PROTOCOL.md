@@ -4180,6 +4180,9 @@ For script $s$:
 
 $$\text{ValidateP2mrScript}(s) = (|s| = 34) \land (s[0] = 0x52) \land (s[1] = 0x20)$$
 
+**Properties**:
+- Boolean result: $result \in \{\text{true}, \text{false}\}$
+
 A P2MR output is a SegWit witness version 2 program (`OP_2` = `0x52`) with a 32-byte Merkle root directly committing to a BIP 341 TapTree with no elliptic-curve internal key and no key-path spend.
 
 **Formula** (**F_P2mrOutputScriptLengthInvalid**):
@@ -4227,11 +4230,14 @@ SHRINCS is a SHA-256 hash-based signature scheme combining a stateful FXMSS subt
 
 **ShrincsSignatureSize**: $\mathbb{B} \rightarrow \mathbb{N}$
 
+**Properties**:
+- Non-negative size: $result \geq 0$
+
 For indicator byte $q \in [0, 255]$ under SHRINCS draft v0.2.0 (`FXMSS_INDEX_BITS = 64`):
 - If $q = 255$ (stateless fallback): $\text{ShrincsSignatureSize}(255) = 5777$ bytes.
 - If $0 \leq q \leq 254$ (stateful, $D = 255 - q \in [1, 255]$): the signature carries the 1-byte indicator, a fixed-width index encoding ($\min(64, D)$ bits, rounded up to bytes), a 16-byte randomizer, a WOTS+C chain signature, and a $D$-node authentication path ($16D$ bytes), yielding sizes in $[548, 4619]$ bytes.
 
-*Specification note:* An earlier SHRINCS draft (`e31cdfe6`) used `FXMSS_INDEX_BITS = 32`; draft v0.2.0 (`7bfbd444`) and all reference implementations (`shrincsnet/bitcoin-dev`, `bitcoin-hashcover/bitcoin`, `rbitcoin`, `libbitcoin-system`, and BLVM) use `FXMSS_INDEX_BITS = 64`, which diverges for $D \geq 33$ ($q \leq 222$).
+*Specification note:* `SHRINCS/shrincs-bip` HEAD (`e31cdfe6`) moved `FXMSS_INDEX_BITS` to `32` (stateful maximum `4,615` bytes), whereas SHRINCS draft v0.2.0 (`7bfbd444`) and all five reference implementations (`shrincsnet/bitcoin-dev`, `bitcoin-hashcover/bitcoin`, `rbitcoin`, `libbitcoin-system`, and BLVM) use `FXMSS_INDEX_BITS = 64` (stateful maximum `4,619` bytes), which diverges for $D \geq 33$ ($q \leq 222$).
 
 **Formula** (**F_ShrincsStatelessSignatureSize**):
 $$result == 5777$$
@@ -4248,6 +4254,9 @@ For any stateful indicator byte $0 \leq indicator \leq 254$, the FXMSS subtree d
 > Lock. `_verify_f_shrincs_stateful_depth_from_indicator`.
 
 **ShrincsVerify**: $\mathbb{B}^* \times \mathbb{B}^* \times \mathbb{B}^* \times \mathbb{B}^{48} \rightarrow \{\text{true}, \text{false}\}$
+
+**Properties**:
+- Boolean result: $result \in \{\text{true}, \text{false}\}$
 
 Verifies a SHRINCS signature against a message, domain context (length $\leq 255$), and 48-byte public key. For stateful signatures with $D < 64$, any decoded leaf index $\text{idx} \geq 2^D$ MUST be rejected before Merkle root reconstruction.
 
