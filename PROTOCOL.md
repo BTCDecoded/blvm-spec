@@ -110,6 +110,7 @@ This paper presents a mathematical specification of the Bitcoin consensus protoc
       - 11.3.1 [Undo Log Pattern](./ARCHITECTURE.md#1131-undo-log-pattern)
     - 11.4 [UTXO Commitments](#114-utxo-commitments)
     - 11.5 [Signet (BIP325)](#115-signet-bip325)
+    - 11.6 [Post-Quantum Extensions: P2MR (BIP 360) and Hashcover (SHRINCS)](#116-post-quantum-extensions-p2mr-bip-360-and-hashcover-shrincs)
 12. [Mining Protocol](#12-mining-protocol)
     - 12.1 [Block Template Generation](./ARCHITECTURE.md#121-block-template-generation)
     - 12.2 [Coinbase Transaction](#122-coinbase-transaction)
@@ -4166,6 +4167,141 @@ $$\text{CheckSignetBlockSolution}(b, n) = \begin{cases}
 - Boolean result: $result \in \{\text{valid}, \text{invalid}\}$
 - No challenge always valid: $\text{SignetChallenge}(n) = \emptyset \implies result = \text{valid}$
 - ConnectBlock precondition: $\text{ConnectBlock}(b, us, h) = \text{valid} \land \text{SignetChallenge}(n) \neq \emptyset \implies result = \text{valid}$
+
+### 11.6 Post-Quantum Extensions: P2MR (BIP 360) and Hashcover (SHRINCS)
+
+**Scope:** The rules in this section are **not consensus-active on Bitcoin mainnet, testnet, testnet4, default regtest, or default signet**. They specify the optional post-quantum script-path output type (BIP 360 Pay-to-Merkle-Root, `bitcoin/bips` `1520e170`) and hash-based signature verification (`OP_CHECKSHRINCS*` / SHRINCS draft v0.2.0 `7bfbd444`, Hashcover `bitcoin-hashcover/bitcoin` `4c336d64`) for explicitly activated test networks (such as SHRINCSnet) and feature-gated research deployments.
+
+#### 11.6.1 P2MR Output Script and Control Block (BIP 360)
+
+**ValidateP2mrScript**: $\mathbb{S} \rightarrow \{\text{true}, \text{false}\}$
+
+For script $s$:
+
+$$\text{ValidateP2mrScript}(s) = (|s| = 34) \land (s[0] = 0x52) \land (s[1] = 0x20)$$
+
+**Properties**:
+- Boolean result: $result \in \{\text{true}, \text{false}\}$
+
+A P2MR output is a SegWit witness version 2 program (`OP_2` = `0x52`) with a 32-byte Merkle root directly committing to a BIP 341 TapTree with no elliptic-curve internal key and no key-path spend.
+
+**Formula** (**F_P2mrOutputScriptLengthInvalid**):
+$$result == false$$
+
+When the scriptPubKey length is not exactly 34 bytes, `ValidateP2mrScript` returns `false`.
+
+> Lock. `_verify_f_p2mr_output_script_length_invalid`.
+
+**ExtractP2mrMerkleRoot**: $\mathbb{S} \rightarrow \{[0,1]^{256}\}^?$
+
+$$\text{ExtractP2mrMerkleRoot}(s) = \begin{cases}
+s[2..34] & \text{if } \text{ValidateP2mrScript}(s) \\
+\text{None} & \text{otherwise}
+\end{cases}$$
+
+**ParseP2mrScriptPathWitness**: $\mathcal{W} \rightarrow \text{Option}(\text{P2mrWitness})$
+
+After stripping an optional BIP 341 annex (present when at least two witness elements exist and the final element begins with `0x50`), a P2MR spend requires at least two remaining elements (script and control block). Unlike P2TR, the control block omits the 32-byte internal public key and has exact length $|cb| = 1 + 32m$ with $0 \leq m \leq 128$ (so $1 \leq |cb| \leq 4097$). The leaf version is $v = cb[0] \mathbin{\&} \texttt{0xfe}$ and the parity bit $cb[0] \mathbin{\&} 1$ MUST equal $1$. Merkle root recomputation uses BIP 341 `TapLeaf` and `TapBranch` tagged hashes and must equal the 32-byte witness program.
+
+**Formula** (**F_P2mrControlBlockSizeValid**):
+$$result == true$$
+
+Any control block length `len` satisfying `len >= 1`, `len <= 4097`, and `(len - 1) % 32 == 0` corresponds to a valid Merkle proof depth $m \in [0, 128]$.
+
+> Lock. `_verify_f_p2mr_control_block_size_valid`.
+
+**Formula** (**F_P2mrControlBlockDepthExceedsMax**):
+$$result == false$$
+
+Any control block length `len` with `len > 4097` (exceeding the maximum 128-node Merkle proof) is unconditionally rejected.
+
+> Lock. `_verify_f_p2mr_control_block_depth_exceeds_max`.
+
+**Formula** (**F_P2mrControlBlockParityZeroInvalid**):
+$$result == false$$
+
+A P2MR control block whose first byte has parity bit $cb[0] \bmod 2 = 0$ is unconditionally rejected.
+
+> Lock. `_verify_f_p2mr_control_block_parity_zero_invalid`.
+
+#### 11.6.2 SHRINCS Signature Format and Sizing (Draft v0.2.0)
+
+SHRINCS is a SHA-256 hash-based signature scheme combining a stateful FXMSS subtree (parameterized by indicator byte $q \in [0, 254]$ with subtree depth $D = 255 - q$) and a stateless SLH-DSA fallback ($q = 255$) under a single 48-byte public key (`PK.seed` $\parallel$ `PK.root`).
+
+**ShrincsSignatureSize**: $\mathbb{B} \rightarrow \mathbb{N}$
+
+**Properties**:
+- Non-negative size: $result \geq 0$
+
+For indicator byte $q \in [0, 255]$ under SHRINCS draft v0.2.0 (`FXMSS_INDEX_BITS = 64`):
+- If $q = 255$ (stateless fallback): $\text{ShrincsSignatureSize}(255) = 5777$ bytes.
+- If $0 \leq q \leq 254$ (stateful, $D = 255 - q \in [1, 255]$): the signature carries the 1-byte indicator, a fixed-width index encoding ($\min(64, D)$ bits, rounded up to bytes), a 16-byte randomizer, a WOTS+C chain signature, and a $D$-node authentication path ($16D$ bytes), yielding sizes in $[548, 4619]$ bytes.
+
+*Specification note:* `SHRINCS/shrincs-bip` HEAD (`e31cdfe6`) moved `FXMSS_INDEX_BITS` to `32` (stateful maximum `4,615` bytes), whereas SHRINCS draft v0.2.0 (`7bfbd444`) and all five reference implementations (`shrincsnet/bitcoin-dev`, `bitcoin-hashcover/bitcoin`, `rbitcoin`, `libbitcoin-system`, and BLVM) use `FXMSS_INDEX_BITS = 64` (stateful maximum `4,619` bytes), which diverges for $D \geq 33$ ($q \leq 222$).
+
+**Formula** (**F_ShrincsStatelessSignatureSize**):
+$$result == 5777$$
+
+When the indicator byte is `255` (`0xff`), the exact SHRINCS stateless signature length is 5,777 bytes.
+
+> Lock. `_verify_f_shrincs_stateless_signature_size`.
+
+**Formula** (**F_ShrincsStatefulDepthFromIndicator**):
+$$result == 255 - indicator$$
+
+For any stateful indicator byte $0 \leq indicator \leq 254$, the FXMSS subtree depth is $D = 255 - indicator \in [1, 255]$.
+
+> Lock. `_verify_f_shrincs_stateful_depth_from_indicator`.
+
+**ShrincsVerify**: $\mathbb{B}^* \times \mathbb{B}^* \times \mathbb{B}^* \times \mathbb{B}^{48} \rightarrow \{\text{true}, \text{false}\}$
+
+**Properties**:
+- Boolean result: $result \in \{\text{true}, \text{false}\}$
+
+Verifies a SHRINCS signature against a message, domain context (length $\leq 255$), and 48-byte public key. For stateful signatures with $D < 64$, any decoded leaf index $\text{idx} \geq 2^D$ MUST be rejected before Merkle root reconstruction.
+
+**Formula** (**F_ShrincsStatefulLeafIndexOutOfRange**):
+$$result == false$$
+
+When the stateful subtree depth $D < 64$ and the decoded leaf index satisfies $\text{idx} \geq 2^D$, verification rejects the signature.
+
+> Lock. `_verify_f_shrincs_stateful_leaf_index_out_of_range`.
+
+#### 11.6.3 OP_CHECKSHRINCS Opcodes, Validation Weight, and Element Limits
+
+When `SCRIPT_VERIFY_CHECKSHRINCS` is active in a Tapscript leaf (`0xc0`, spent via either P2TR or P2MR), opcodes `0xd2` (`OP_CHECKSHRINCS`), `0xd3` (`OP_CHECKSHRINCSVERIFY`), and `0xd4` (`OP_CHECKSHRINCSADD`) are removed from the BIP 342 `OP_SUCCESSx` set and evaluated as SHRINCS signature opcodes:
+- **Public keys**: Empty pubkey fails script execution immediately. A 48-byte pubkey is verified with SHRINCS using BIP 342 sighash (`key_version = 0x03`, domain context `"bitcoin/tapscript"`). Any other non-empty pubkey length is an upgradable unknown key type: non-empty signature succeeds at **zero validation weight** (unless `SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_PUBKEYTYPE` is set); empty signature soft-fails (pushes `0`, leaves `n` unchanged in `ADD`, or fails `VERIFY`).
+- **Signature length and hash type**: For a 48-byte key and non-empty signature with indicator $q$ and base length $S = \text{ShrincsSignatureSize}(q)$, valid lengths are $S$ (implicit `SIGHASH_DEFAULT = 0x00`) or $S + 1$ with trailing hash type byte $h \in \{0x01, 0x02, 0x03, 0x81, 0x82, 0x83\}$. An explicit trailing `0x00` byte MUST fail.
+- **Validation weight**: Charged from the indicator byte before length parsing on every non-empty signature against a 48-byte key: $75$ weight units for stateful ($q \leq 254$) and $750$ weight units for stateless ($q = 255$). Unknown pubkey lengths charge $0$.
+- **Script element limit**: A static pre-execution scan of the tapscript checks whether any non-push opcode byte is in $\{0xd2, 0xd3, 0xd4\}$. When present under `SCRIPT_VERIFY_CHECKSHRINCS`, the maximum script element size is raised uniformly from $520$ bytes to $6000$ bytes across initial witness elements, script pushes, stack copy opcodes, and final stack items; the combined stack + altstack item count limit remains $1000$. *(Cross-implementation note: `bitcoin-hashcover/bitcoin` `4c336d64`, `rbitcoin` `ec8e1511`, `libbitcoin-system` `64c5e405`, and BLVM all enforce this uniform 6,000-byte rule; `shrincsnet/bitcoin-dev` `52785a92` instead leaves initial witness elements uncapped while capping script pushes and final stack items at 520 bytes and forbidding copy opcodes on >520-byte elements.)*
+
+**Formula** (**F_CheckShrincsValidationWeightCost**):
+$$result == 750$$
+
+For a 48-byte SHRINCS public key and a non-empty signature with stateless indicator `255`, `OP_CHECKSHRINCS*` subtracts exactly 750 units from the tapscript validation weight budget (versus 75 units for stateful indicators `0..=254`, and 0 for unknown pubkey lengths).
+
+> Lock. `_verify_f_checkshrincs_validation_weight_cost`.
+
+**Formula** (**F_CheckShrincsElementLimitUniform**):
+$$result == 6000$$
+
+When a Tapscript leaf contains `OP_CHECKSHRINCS`, `OP_CHECKSHRINCSVERIFY`, or `OP_CHECKSHRINCSADD` and `SCRIPT_VERIFY_CHECKSHRINCS` is set, the uniform maximum script element size is 6,000 bytes (520 bytes otherwise).
+
+> Lock. `_verify_f_checkshrincs_element_limit_uniform`.
+
+**Formula** (**F_CheckShrincsExplicitZeroHashTypeRejected**):
+$$result == false$$
+
+When a SHRINCS signature has length $S + 1$ and trailing hash type byte `0x00`, hash-type validation rejects it (`SIGHASH_DEFAULT` must be encoded implicitly via length $S$).
+
+> Lock. `_verify_f_checkshrincs_explicit_zero_hash_type_rejected`.
+
+#### 11.6.4 Optional Delving P2MR Extensions (SHRINCSnet Profile)
+
+On the SHRINCSnet custom signet (`shrincsnet/bitcoin-dev` `52785a92`), P2MR additionally defines two non-Hashcover leaf versions gated separately behind the `p2mr-delving` profile:
+- **Leaf `0xc2` (PQC)**: raises the element limit to 6,000 bytes; `OP_CHECKSIG*` dispatches on the leading key-type byte (`0x01` = 49B SHRINCS, `0x03` = 115B SHRINCS+P-521, `0x07` = 147B SHRINCS+P-521+secp256k1; defined type bytes with wrong lengths are malformed and reject even on empty signatures; undefined type bytes are upgradable unknown key types). `0xd2`–`0xd4` remain `OP_SUCCESSx` in leaf `0xc2`.
+- **Leaf `0xc4` (ECC)**: 520-byte element limit; `OP_CHECKSIG*` verifies 66B NIST P-521 x-only Schnorr or 98B P-521+secp256k1 hybrid keys.
+- **Tripwire**: spending the Nothing-Up-My-Sleeve (NUMS) P-521 Tripwire output inserts a marker that sets `SCRIPT_VERIFY_P2MR_ECC_DISABLED` for all subsequent blocks (disabling leaf `0xc4`), while remaining reversible on chain reorganization via block undo data.
 
 ## 12. Mining Protocol
 
