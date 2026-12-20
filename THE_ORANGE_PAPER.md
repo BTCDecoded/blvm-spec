@@ -27,7 +27,7 @@ Sections 1–9 (foundations through the mempool), plus protocol portions of 10�
 
 - **1–9**: Introduction, System Model, Mathematical Foundations, Constants, State Transitions, Economic Model, Proof of Work, Security Properties, Mempool Protocol
 - **10**: Message Types (10.1), Connection Management (10.2), Handshake invariants (10.2.1), Block Sync (10.4), Transaction Relay (10.5)
-- **11**: SegWit (11.1), Taproot (11.2), UTXO Commitments (11.4), Signet (11.5), Post-Quantum Extensions: P2MR & Hashcover (11.6)
+- **11**: SegWit (11.1), Taproot (11.2), UTXO Commitments (11.4), Signet (11.5), Post-Quantum Extensions: P2MR, Hashcover, Hashstone, and PANIC (11.6)
 - **12**: Coinbase Transaction (12.2), Block Template Requirements (12.4)
 - **13**: Engineering invariants (**13.3.1**–**13.3.4**) and integration proofs (**13.3.5**) in PROTOCOL; **13.1**, **13.2**, **13.4** in ARCHITECTURE
 
