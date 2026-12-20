@@ -1,8 +1,8 @@
 {
-  "version": "0.0.0-dev+c11242f",
-  "git_describe": "c11242f",
-  "sha": "c11242f359b7210a683e6f8e5a82bcb52d3067c4",
-  "ref": "docs/hashcover-pq-spec",
-  "content_sha256": "2d90bdf98ae81dd2c678c2d95d1252d64ef78696c36586755ffa2168c5f9241d",
-  "generated_at": "2026-12-19T10:36:23.229Z"
+  "version": "0.0.0-dev+d46a33f",
+  "git_describe": "d46a33f",
+  "sha": "d46a33fda468dcd3f5556e48c5852107ae25eb93",
+  "ref": "docs/hashstone-panic-spec",
+  "content_sha256": "14d4026ccb2fa525fe332693590751c1e5f5aa7b08c9415a0c7ed69e7fea0ee6",
+  "generated_at": "2026-12-20T04:42:36.294Z"
 }

@@ -110,7 +110,7 @@ This paper presents a mathematical specification of the Bitcoin consensus protoc
       - 11.3.1 [Undo Log Pattern](./ARCHITECTURE.md#1131-undo-log-pattern)
     - 11.4 [UTXO Commitments](#114-utxo-commitments)
     - 11.5 [Signet (BIP325)](#115-signet-bip325)
-    - 11.6 [Post-Quantum Extensions: P2MR (BIP 360) and Hashcover (SHRINCS)](#116-post-quantum-extensions-p2mr-bip-360-and-hashcover-shrincs)
+    - 11.6 [Post-Quantum Extensions: P2MR (BIP 360), Hashcover (SHRINCS), Hashstone (P-521), and PANIC (CHECKSIGMUX)](#116-post-quantum-extensions-p2mr-bip-360-hashcover-shrincs-hashstone-p-521-and-panic-checksigmux)
 12. [Mining Protocol](#12-mining-protocol)
     - 12.1 [Block Template Generation](./ARCHITECTURE.md#121-block-template-generation)
     - 12.2 [Coinbase Transaction](#122-coinbase-transaction)
@@ -4168,9 +4168,9 @@ $$\text{CheckSignetBlockSolution}(b, n) = \begin{cases}
 - No challenge always valid: $\text{SignetChallenge}(n) = \emptyset \implies result = \text{valid}$
 - ConnectBlock precondition: $\text{ConnectBlock}(b, us, h) = \text{valid} \land \text{SignetChallenge}(n) \neq \emptyset \implies result = \text{valid}$
 
-### 11.6 Post-Quantum Extensions: P2MR (BIP 360) and Hashcover (SHRINCS)
+### 11.6 Post-Quantum Extensions: P2MR (BIP 360), Hashcover (SHRINCS), Hashstone (P-521), and PANIC (CHECKSIGMUX)
 
-**Scope:** The rules in this section are **not consensus-active on Bitcoin mainnet, testnet, testnet4, default regtest, or default signet**. They specify the optional post-quantum script-path output type (BIP 360 Pay-to-Merkle-Root, `bitcoin/bips` `1520e170`) and hash-based signature verification (`OP_CHECKSHRINCS*` / SHRINCS draft v0.2.0 `7bfbd444`, Hashcover `bitcoin-hashcover/bitcoin` `4c336d64`) for explicitly activated test networks (such as SHRINCSnet) and feature-gated research deployments.
+**Scope:** The rules in this section are **not consensus-active on Bitcoin mainnet, testnet, testnet4, default regtest, or default signet**. They specify the optional post-quantum script-path output type (BIP 360 Pay-to-Merkle-Root, `bitcoin/bips` `1520e170`), hash-based signature verification (`OP_CHECKSHRINCS*` / SHRINCS draft v0.2.0 `7bfbd444`, Hashcover `bitcoin-hashcover/bitcoin` `4c336d64`), Hashstone packed66 P-521 tapscript keys (`rbitcoin-org/bips` `p521-tapscript` `e763b36e`), and PANIC CHECKSIGMUX leaf `0xc2` (`libbitcoin.github.io` `29d09510`, CHECKSIGMUX `396593c0`) for explicitly activated test networks (such as SHRINCSnet) and feature-gated research deployments.
 
 #### 11.6.1 P2MR Output Script and Control Block (BIP 360)
 
@@ -4302,6 +4302,198 @@ On the SHRINCSnet custom signet (`shrincsnet/bitcoin-dev` `52785a92`), P2MR addi
 - **Leaf `0xc2` (PQC)**: raises the element limit to 6,000 bytes; `OP_CHECKSIG*` dispatches on the leading key-type byte (`0x01` = 49B SHRINCS, `0x03` = 115B SHRINCS+P-521, `0x07` = 147B SHRINCS+P-521+secp256k1; defined type bytes with wrong lengths are malformed and reject even on empty signatures; undefined type bytes are upgradable unknown key types). `0xd2`–`0xd4` remain `OP_SUCCESSx` in leaf `0xc2`.
 - **Leaf `0xc4` (ECC)**: 520-byte element limit; `OP_CHECKSIG*` verifies 66B NIST P-521 x-only Schnorr or 98B P-521+secp256k1 hybrid keys.
 - **Tripwire**: spending the Nothing-Up-My-Sleeve (NUMS) P-521 Tripwire output inserts a marker that sets `SCRIPT_VERIFY_P2MR_ECC_DISABLED` for all subsequent blocks (disabling leaf `0xc4`), while remaining reversible on chain reorganization via block undo data.
+
+#### 11.6.5 Hashstone P-521 Tapscript Keys (packed66)
+
+Hashstone gives meaning to one public-key length that BIP 342 currently treats as an unknown key type: a 66-byte key in leaf version `0xc0` is a packed66 P-521 Schnorr key. The rules apply wherever tapscript runs, including P2TR script paths and P2MR leaves. No new opcode, leaf version, or output type is introduced. `OP_CHECKSIG`, `OP_CHECKSIGVERIFY`, and `OP_CHECKSIGADD` keep BIP 342 stack handling. All other BIP 342 rules, including those for empty keys, 32-byte keys, and other lengths, stay unchanged.
+
+These rules are pinned to hashstone.org (S6, 2026-12-19) and `rbitcoin-org/bips` `p521-tapscript` `e763b36efe1c661eb56c678a6bf3048065a2375f` (`bip-p521-schnorr.md`, `bip-p521-tapscript.md`, S7). S6 and S7 agree on 66-byte keys, 132-byte signatures, and dispatch by public-key size. Delving topic 3835 (S8) says 131-byte signatures and dispatch by signature size; that wording is not the consensus pin.
+
+The Hashstone packed66 scheme is not the Delving leaf `0xc4` x-only SHA-512 scheme in §11.6.4. Both use 66-byte keys and 132-byte signatures. They do not verify each other's signatures.
+
+**P521Packed66PubkeySize**: $\mathbb{B}^* \rightarrow \mathbb{N}$
+
+A Hashstone public key is exactly 66 bytes. The encoding is packed66: bit 7 of byte 0 is the $y$ parity, bits 6 through 1 MUST be zero, and bit 0 is the top bit of $x$. Decode fails if a reserved bit is set, if $x \geq p$, or if $x$ has no point on the curve. The all-zero encoding is a valid point ($x = 0$). The 67-byte SEC1 compressed encoding and the 133-byte uncompressed encoding remain unknown key types.
+
+**Properties**:
+- Non-negative size: $result \geq 0$
+
+**Formula** (**F_P521Packed66PubkeySize**):
+$$result == 66$$
+
+A Hashstone P-521 public key is exactly 66 bytes.
+
+> Lock. `_verify_f_p521_packed66_pubkey_size`.
+
+**P521SignatureSize**: $\mathbb{B} \rightarrow \mathbb{N}$
+
+A packed66 Schnorr signature is 132 bytes: a 66-byte packed nonce point $R$ followed by a 66-byte scalar $s$. A tapscript signature against a 66-byte key is either those 132 bytes (implicit `SIGHASH_DEFAULT = 0x00`) or 133 bytes whose last byte is a nonzero BIP 341 hash type.
+
+**Properties**:
+- Non-negative size: $result \geq 0$
+
+**Formula** (**F_P521SignatureSizeWithoutHashType**):
+$$result == 132$$
+
+A Hashstone P-521 signature without an appended hash-type byte is exactly 132 bytes.
+
+> Lock. `_verify_f_p521_signature_size_without_hash_type`.
+
+**P521KeyVersion**: $\mathbb{N}$
+
+The BIP 342 signature message uses `key_version = 0x04`. That value is distinct from BIP 342 Schnorr (`0x00`) and from Hashcover SHRINCS (`0x03`).
+
+**Properties**:
+- Non-negative version: $result \geq 0$
+
+**Formula** (**F_P521KeyVersion**):
+$$result == 4$$
+
+Hashstone packed66 Schnorr signatures commit to BIP 342 `key_version` `0x04`.
+
+> Lock. `_verify_f_p521_key_version`.
+
+**P521Verify**: $\mathbb{B}^{32} \times \mathbb{B}^{132} \times \mathbb{B}^{66} \rightarrow \{\text{true}, \text{false}\}$
+
+Verification follows `bip-p521-schnorr`: decode the packed66 public key and nonce point, reject $s \geq n$, compute the challenge as `hash_to_scalar("schnorr/challenge", r, pk, m)` under the `libp521/v4` SHAKE256 framed transcript, and accept only when $s\cdot G = R + e\cdot P$. A key or nonce that does not decode, including a reserved-bit encoding, fails verification.
+
+**Properties**:
+- Boolean result: $result \in \{\text{true}, \text{false}\}$
+
+When `SCRIPT_VERIFY_P521` is set and `OP_CHECKSIG`, `OP_CHECKSIGVERIFY`, or `OP_CHECKSIGADD` executes with a 66-byte public key:
+
+1. If the signature is empty, the check fails as BIP 342 does for an empty signature. No validation weight is charged. A 66-byte key that does not decode to a point does not fail the script on an empty signature.
+2. Otherwise decrement the validation weight budget by 201. If the budget falls below zero, the script MUST fail. The debit happens before length parsing and before cryptographic verification.
+3. Length 132 means `hash_type = 0x00` and the 132-byte signature. Length 133 means the last byte is `hash_type` and the first 132 bytes are the signature; an explicit `hash_type` of `0x00` MUST fail. Any other length MUST fail. An invalid BIP 341 hash type MUST fail.
+4. Compute the BIP 342 signature message with `key_version = 0x04`. Verify the 132-byte signature under the packed66 key. If verification fails, including because the key does not decode, the script MUST fail.
+5. The check succeeds.
+
+**Formula** (**F_P521ValidationWeightCost**):
+$$result == 201$$
+
+A non-empty signature against a 66-byte Hashstone key subtracts exactly 201 units from the tapscript validation weight budget.
+
+> Lock. `_verify_f_p521_validation_weight_cost`.
+
+**Formula** (**F_P521ExplicitZeroHashTypeRejected**):
+$$result == false$$
+
+When a Hashstone P-521 signature has length 133 and trailing hash type byte `0x00`, hash-type validation rejects it (`SIGHASH_DEFAULT` must be encoded implicitly via length 132).
+
+> Lock. `_verify_f_p521_explicit_zero_hash_type_rejected`.
+
+Without `SCRIPT_VERIFY_P521`, a 66-byte key remains a BIP 342 unknown public key type: a non-empty signature succeeds at validation weight 50, unless `SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_PUBKEYTYPE` is set.
+
+BLVM keeps Hashstone off on every network, including default regtest, until an operator sets an activation height. The S7 draft's "genesis on regtest" line is not a BLVM default. Enabling Hashstone also enables Hashcover flags (`SCRIPT_VERIFY_P2MR | SCRIPT_VERIFY_CHECKSHRINCS`) plus `SCRIPT_VERIFY_P521`. Relay of 133-byte P-521 signatures is a policy concern, not a consensus rule.
+
+#### 11.6.6 PANIC and CHECKSIGMUX Leaf `0xc2`
+
+PANIC is S9 draft 0.3.1 (`libbitcoin/libbitcoin.github.io` `29d09510cbbb12eccfeb303313a54f3633fe2f3b`). It deploys BIP 360, CHECKSIGMUX (`bip_csmux`, S10 `396593c08ad6f5f9f5b06c0e93e07615115908a7c67a812d9d9b6aea0b9bebfd`), and SHRINCS as CHECKSIGMUX flag `0x03` (`bip_panic`). Where S9 and a referenced document differ, the referenced document governs. S11 flag `0x02` (`ae38afd094107eb123dd9c947f541d47a7c3be413029e9520d0975c62ff2df18`) still accepts a 64-byte BIP340 signature; S9 follows S10, so a CHECKSIGMUX BIP340 signature is 65 bytes with a nonzero `hash_type`.
+
+CHECKSIGMUX leaf `0xc2` is not Delving leaf `0xc2` (§11.6.4). Delving `0xc2` dispatches on a typed key prefix. CHECKSIGMUX `0xc2` uses `flag || pubkey_data`. Hashcover binds SHRINCS with `OP_CHECKSHRINCS*` in leaf `0xc0`. PANIC binds the same SHRINCS constants with `OP_CHECKSIG` / `VERIFY` / `ADD` in leaf `0xc2`. The two bindings sign different messages because the leaf version is committed.
+
+`bip_csmux` applies in every script-tree output, including P2TR. A P2TR `0xc2` leaf remains spendable by the key path. CHECKSIGMUX executes at every Merkle depth, including depth 0. `OP_CHECKMULTISIG` and `OP_CHECKMULTISIGVERIFY` stay disabled. The stack item count limit stays 1,000. The stack element size limit is 6,000 bytes. All other BIP 342 rules apply, including `OP_SUCCESSx`.
+
+**CsmuxLeafVersion**: $\mathbb{N}$
+
+**Properties**:
+- Non-negative version: $result \geq 0$
+
+**Formula** (**F_CsmuxLeafVersion**):
+$$result == 194$$
+
+CHECKSIGMUX leaf version `0xc2` is decimal 194.
+
+> Lock. `_verify_f_csmux_leaf_version`.
+
+**CsmuxSchnorrFlag**: $\mathbb{N}$
+
+**Properties**:
+- Non-negative flag: $result \geq 0$
+
+Flag `0x02` is BIP340. The public key is `0x02 || 32-byte x-only key`. The signature is 64 bytes of BIP340 signature data followed by a nonzero `hash_type`. Cost is 50.
+
+**Formula** (**F_CsmuxSchnorrFlag**):
+$$result == 2$$
+
+CHECKSIGMUX flag `0x02` is BIP340 Schnorr.
+
+> Lock. `_verify_f_csmux_schnorr_flag`.
+
+**Formula** (**F_CsmuxBip340SignatureSize**):
+$$result == 65$$
+
+A CHECKSIGMUX BIP340 signature is exactly 65 bytes: 64 bytes of signature data and one nonzero `hash_type` byte. A 64-byte signature is invalid.
+
+> Lock. `_verify_f_csmux_bip340_signature_size`.
+
+**Formula** (**F_CsmuxSchnorrCost**):
+$$result == 50$$
+
+A defined flag `0x02` verification costs 50 validation-weight units, including when verification fails.
+
+> Lock. `_verify_f_csmux_schnorr_cost`.
+
+**PanicShrincsFlag**: $\mathbb{N}$
+
+**Properties**:
+- Non-negative flag: $result \geq 0$
+
+When `SCRIPT_VERIFY_PANIC` is set, flag `0x03` is SHRINCS. The public key is `0x03 || 48-byte SHRINCS key`. Signature data is a stateful or stateless SHRINCS signature verified with context `bitcoin/tapscript`. Cost is 75 stateful or 750 stateless, taken from the first byte of `signature_data`. Without `SCRIPT_VERIFY_PANIC`, flag `0x03` stays reserved.
+
+**Formula** (**F_PanicShrincsFlag**):
+$$result == 3$$
+
+PANIC CHECKSIGMUX flag `0x03` is SHRINCS.
+
+> Lock. `_verify_f_panic_shrincs_flag`.
+
+**Formula** (**F_PanicShrincsStatefulCost**):
+$$result == 75$$
+
+A defined flag `0x03` verification whose `signature_data` does not start with indicator 255 costs 75 validation-weight units.
+
+> Lock. `_verify_f_panic_shrincs_stateful_cost`.
+
+**Formula** (**F_PanicShrincsStatelessCost**):
+$$result == 750$$
+
+A defined flag `0x03` verification whose `signature_data` starts with indicator 255 costs 750 validation-weight units.
+
+> Lock. `_verify_f_panic_shrincs_stateless_cost`.
+
+When `SCRIPT_VERIFY_CSMUX` is set and `OP_CHECKSIG`, `OP_CHECKSIGVERIFY`, or `OP_CHECKSIGADD` executes in leaf `0xc2`:
+
+1. An empty public key fails immediately.
+2. An empty signature keeps the BIP 342 empty-signature result: `OP_CHECKSIG` pushes empty, `OP_CHECKSIGADD` leaves `n` unchanged, `OP_CHECKSIGVERIFY` fails. No validation weight is charged.
+3. The first public-key byte is the scheme flag. The remainder is `pubkey_data`.
+4. A reserved flag succeeds on a non-empty signature at zero validation weight. Flag `0x03` is reserved unless `SCRIPT_VERIFY_PANIC` is set.
+5. A defined flag parses the signature as `signature_data || hash_type`. `hash_type` `0x00` is invalid. The valid hash types are the BIP 341 types other than default.
+6. The signature message is BIP 342 with `key_version` equal to the flag.
+7. Verification uses the scheme for that flag. Flag `0x02` requires a 32-byte key and 64-byte signature data. Flag `0x03` requires a 48-byte key.
+8. After verification, debit the scheme cost from the validation-weight budget. The initial budget is 50 plus the serialized witness size. If the budget falls below zero, the script MUST fail. The debit happens even when verification fails. Reserved flags are not charged.
+9. If verification fails, the script MUST fail. Otherwise push the opcode's success result.
+
+**CsmuxElementLimit**: $\mathbb{N}$
+
+**Properties**:
+- Non-negative limit: $result \geq 0$
+
+**Formula** (**F_CsmuxElementLimit**):
+$$result == 6000$$
+
+When CHECKSIGMUX leaf `0xc2` is executed, the uniform maximum script element size is 6,000 bytes.
+
+> Lock. `_verify_f_csmux_element_limit`.
+
+**Formula** (**F_CsmuxDefaultSighashRejected**):
+$$result == false$$
+
+A CHECKSIGMUX signature whose trailing `hash_type` byte is `0x00` is rejected.
+
+> Lock. `_verify_f_csmux_default_sighash_rejected`.
+
+BLVM keeps PANIC off on every network, including default regtest, until an operator sets an activation height. The S9 draft's "regtest always active" line is not a BLVM default. Enabling PANIC sets `SCRIPT_VERIFY_P2MR | SCRIPT_VERIFY_CSMUX | SCRIPT_VERIFY_PANIC` and does not set `SCRIPT_VERIFY_CHECKSHRINCS`. If Delving and PANIC are both active on P2MR leaf `0xc2`, Delving wins so SHRINCSnet stays correct. Enabling PANIC does not change the `p2mr-delving` interpreter. Enabling Delving does not execute CHECKSIGMUX on P2MR `0xc2`. P2TR `0xc2` stays CHECKSIGMUX when `SCRIPT_VERIFY_CSMUX` is set.
 
 ## 12. Mining Protocol
 
