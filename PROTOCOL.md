@@ -4170,7 +4170,7 @@ $$\text{CheckSignetBlockSolution}(b, n) = \begin{cases}
 
 ### 11.6 Post-Quantum Extensions: P2MR (BIP 360), Hashcover (SHRINCS), Hashstone (P-521), and PANIC (CHECKSIGMUX)
 
-**Scope:** The rules in this section are **not consensus-active on Bitcoin mainnet, testnet, testnet4, default regtest, or default signet**. They specify the optional post-quantum script-path output type (BIP 360 Pay-to-Merkle-Root, `bitcoin/bips` `1520e170`), hash-based signature verification (`OP_CHECKSHRINCS*` / SHRINCS draft v0.2.0 `7bfbd444`, Hashcover `bitcoin-hashcover/bitcoin` `4c336d64`), Hashstone packed66 P-521 tapscript keys (`rbitcoin-org/bips` `p521-tapscript` `e763b36e`), and PANIC CHECKSIGMUX leaf `0xc2` (`libbitcoin.github.io` `29d09510`, CHECKSIGMUX `396593c0`) for explicitly activated test networks (such as SHRINCSnet) and feature-gated research deployments.
+**Scope:** The rules in this section are **not consensus-active on Bitcoin mainnet, testnet, testnet4, default regtest, or default signet**. They specify the optional post-quantum script-path output type (BIP 360 Pay-to-Merkle-Root, `bitcoin/bips` `1520e170`), hash-based signature verification (`OP_CHECKSHRINCS*` / SHRINCS draft v0.2.0 `7bfbd444`, Hashcover `bitcoin-hashcover/bitcoin` `4c336d64`), Hashstone tapscript leaf `0xc2` with SHRINCS and packed66 P-521 keys (`bitcoin-hashstone/bips` `621d3bb`), and PANIC CHECKSIGMUX leaf `0xc2` (`libbitcoin.github.io` `29d09510`, CHECKSIGMUX `396593c0`) for explicitly activated test networks (such as SHRINCSnet) and feature-gated research deployments.
 
 #### 11.6.1 P2MR Output Script and Control Block (BIP 360)
 
@@ -4303,11 +4303,11 @@ On the SHRINCSnet custom signet (`shrincsnet/bitcoin-dev` `52785a92`), P2MR addi
 - **Leaf `0xc4` (ECC)**: 520-byte element limit; `OP_CHECKSIG*` verifies 66B NIST P-521 x-only Schnorr or 98B P-521+secp256k1 hybrid keys.
 - **Tripwire**: spending the Nothing-Up-My-Sleeve (NUMS) P-521 Tripwire output inserts a marker that sets `SCRIPT_VERIFY_P2MR_ECC_DISABLED` for all subsequent blocks (disabling leaf `0xc4`), while remaining reversible on chain reorganization via block undo data.
 
-#### 11.6.5 Hashstone P-521 Tapscript Keys (packed66)
+#### 11.6.5 Hashstone Tapscript Leaf `0xc2` (SHRINCS and packed66 P-521)
 
-Hashstone gives meaning to one public-key length that BIP 342 currently treats as an unknown key type: a 66-byte key in leaf version `0xc0` is a packed66 P-521 Schnorr key. The rules apply wherever tapscript runs, including P2TR script paths and P2MR leaves. No new opcode, leaf version, or output type is introduced. `OP_CHECKSIG`, `OP_CHECKSIGVERIFY`, and `OP_CHECKSIGADD` keep BIP 342 stack handling. All other BIP 342 rules, including those for empty keys, 32-byte keys, and other lengths, stay unchanged.
+Hashstone gives meaning to tapleaf version `0xc2` under BIP 341 and BIP 360. The rules are BIP 342 with three changes: `OP_CHECKSIG`, `OP_CHECKSIGVERIFY`, and `OP_CHECKSIGADD` select the scheme by public-key length (32 bytes secp256k1, 48 bytes SHRINCS, 66 bytes packed66 P-521); stack elements may be up to 6,000 bytes; and signature checks are charged by key type. Leaf version `0xc0` is unchanged. A 66-byte key in leaf `0xc0` remains a BIP 342 unknown public key type. The rules apply to P2TR script paths and P2MR spends. No new opcode is introduced.
 
-These rules are pinned to hashstone.org (S6, 2026-12-19) and `rbitcoin-org/bips` `p521-tapscript` `e763b36efe1c661eb56c678a6bf3048065a2375f` (`bip-p521-schnorr.md`, `bip-p521-tapscript.md`, S7). S6 and S7 agree on 66-byte keys, 132-byte signatures, and dispatch by public-key size. Delving topic 3835 (S8) says 131-byte signatures and dispatch by signature size; that wording is not the consensus pin.
+These rules are pinned to `bitcoin-hashstone/bips` `621d3bb8e3ccf8643a1313177a997361cb538d52` (`bip-tapscript-c2.md`, `bip-p521-schnorr.md`). The earlier `bip-p521-tapscript` pin that placed 66-byte keys in leaf `0xc0` is superseded. Delving topic 3835 (S8) says 131-byte signatures and dispatch by signature size; that wording is not the consensus pin.
 
 The Hashstone packed66 scheme is not the Delving leaf `0xc4` x-only SHA-512 scheme in §11.6.4. Both use 66-byte keys and 132-byte signatures. They do not verify each other's signatures.
 
@@ -4360,12 +4360,12 @@ Verification follows `bip-p521-schnorr`: decode the packed66 public key and nonc
 **Properties**:
 - Boolean result: $result \in \{\text{true}, \text{false}\}$
 
-When `SCRIPT_VERIFY_P521` is set and `OP_CHECKSIG`, `OP_CHECKSIGVERIFY`, or `OP_CHECKSIGADD` executes with a 66-byte public key:
+When `SCRIPT_VERIFY_TAPSCRIPT_C2` is set, the spend is a leaf `0xc2` script path, and `OP_CHECKSIG`, `OP_CHECKSIGVERIFY`, or `OP_CHECKSIGADD` executes with a 66-byte public key:
 
 1. If the signature is empty, the check fails as BIP 342 does for an empty signature. No validation weight is charged. A 66-byte key that does not decode to a point does not fail the script on an empty signature.
 2. Otherwise decrement the validation weight budget by 201. If the budget falls below zero, the script MUST fail. The debit happens before length parsing and before cryptographic verification.
 3. Length 132 means `hash_type = 0x00` and the 132-byte signature. Length 133 means the last byte is `hash_type` and the first 132 bytes are the signature; an explicit `hash_type` of `0x00` MUST fail. Any other length MUST fail. An invalid BIP 341 hash type MUST fail.
-4. Compute the BIP 342 signature message with `key_version = 0x04`. Verify the 132-byte signature under the packed66 key. If verification fails, including because the key does not decode, the script MUST fail.
+4. Compute the BIP 342 signature message with `key_version = 0x04` and `tapleaf_hash` committed to leaf version `0xc2`. Verify the 132-byte signature under the packed66 key. If verification fails, including because the key does not decode, the script MUST fail.
 5. The check succeeds.
 
 **Formula** (**F_P521ValidationWeightCost**):
@@ -4382,9 +4382,11 @@ When a Hashstone P-521 signature has length 133 and trailing hash type byte `0x0
 
 > Lock. `_verify_f_p521_explicit_zero_hash_type_rejected`.
 
-Without `SCRIPT_VERIFY_P521`, a 66-byte key remains a BIP 342 unknown public key type: a non-empty signature succeeds at validation weight 50, unless `SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_PUBKEYTYPE` is set.
+Without `SCRIPT_VERIFY_TAPSCRIPT_C2`, a leaf `0xc2` spend remains an undefined leaf version and succeeds once its place in the tree is shown. In leaf `0xc0`, a 66-byte key remains a BIP 342 unknown public key type: a non-empty signature succeeds at validation weight 50, unless `SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_PUBKEYTYPE` is set.
 
-BLVM keeps Hashstone off on every network, including default regtest, until an operator sets an activation height. The S7 draft's "genesis on regtest" line is not a BLVM default. Enabling Hashstone also enables Hashcover flags (`SCRIPT_VERIFY_P2MR | SCRIPT_VERIFY_CHECKSHRINCS`) plus `SCRIPT_VERIFY_P521`. Relay of 133-byte P-521 signatures is a policy concern, not a consensus rule.
+A 48-byte key in leaf `0xc2` is a SHRINCS key. A non-empty signature charges 160 when the indicator byte is not 255, and 750 when it is 255. That stateful charge is distinct from Hashcover `OP_CHECKSHRINCS*` on leaf `0xc0`, which charges 75. Verification uses `shrincs_verify` with context `bitcoin/tapscript` and `key_version = 0x03`. Leaf `0xc2` uses the BIP363 `19e39029` 32-bit FXMSS leaf index (`⌈min(D, 32)/8⌉` bytes; stateful maximum 4,615). Hashcover `OP_CHECKSHRINCS*` on leaf `0xc0` keeps the v0.2.0 64-bit index.
+
+BLVM keeps Hashstone off on every network, including default regtest, until an operator sets an activation height. The draft's "height 1 on regtest" line is not a BLVM default. Enabling Hashstone sets `SCRIPT_VERIFY_P2MR | SCRIPT_VERIFY_TAPSCRIPT_C2`. It does not set `SCRIPT_VERIFY_CHECKSHRINCS`. Relay of 133-byte P-521 signatures is a policy concern, not a consensus rule.
 
 #### 11.6.6 PANIC and CHECKSIGMUX Leaf `0xc2`
 
