@@ -1,8 +1,8 @@
 {
-  "version": "0.0.0-dev+a8416f2",
-  "git_describe": "a8416f2",
-  "sha": "a8416f2351368b2b87184246fad9b99a8d351bc0",
-  "ref": "feat/hashstone-tapscript-c2",
-  "content_sha256": "fb6e4f2958fa9e9d6f02572860a2d0bf09dae51be5642072aefbde263e42cc21",
-  "generated_at": "2026-12-23T02:12:09.102Z"
+  "version": "0.0.0-dev+c1cc4ff",
+  "git_describe": "c1cc4ff",
+  "sha": "c1cc4ffe1be872fb5f6c5022a0d4f696eee22d0f",
+  "ref": "docs/unstated-script-rules",
+  "content_sha256": "18828badc2036450a5e150050997e7fddbce7426553910807d53d1cab9d0f1b5",
+  "generated_at": "2026-12-24T19:06:03.855Z"
 }

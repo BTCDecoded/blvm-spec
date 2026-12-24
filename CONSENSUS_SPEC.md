@@ -432,8 +432,8 @@ Script execution, flags, and signature-operation counting.
 ### SC-004
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** A stack item MUST NOT exceed L_element (520) bytes. A P2WSH spend MUST apply that limit to every witness element except the last. The last element is the witness script and MUST NOT exceed L_script (10,000) bytes. A P2WPKH spend MUST apply 520 bytes to both witness elements.
-- **Specification:** [§4.3](PROTOCOL.md#43-script-constants) L_element, [§11.1.2](PROTOCOL.md#1112-witness-structure-validation)
+- **Rule:** A stack item MUST NOT exceed L_element (520) bytes. A P2WSH spend MUST apply that limit to every witness element except the last. The last element is the witness script and MUST NOT exceed L_script (10,000) bytes. A P2WPKH spend MUST apply 520 bytes to both witness elements. When a script is executed, a data push of more than L_element bytes MUST fail it, including a push in a branch not taken. A tapscript that succeeds by an OP_SUCCESS opcode is not executed (`TAP-010`).
+- **Specification:** [§4.3](PROTOCOL.md#43-script-constants) L_element, [§5.2](PROTOCOL.md#52-script-execution) EvalScript, [§11.1.2](PROTOCOL.md#1112-witness-structure-validation)
 - **Implementation:** `script::verify_script_with_context_full` — Z3 consensus-set `witness_element_bound`. `witness::validate_segwit_witness_structure` checks every element, including the witness script, and is not the connect path.
 
 ### SC-005
@@ -481,7 +481,7 @@ Script execution, flags, and signature-operation counting.
 ### SC-011
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** When SCRIPT_VERIFY_NULLDUMMY is set, the extra stack element under the OP_CHECKMULTISIG or OP_CHECKMULTISIGVERIFY signatures MUST be zero-length. The opcode is the same check. OP_0 pushes that element. A one-byte 0x00 MUST fail. The check runs in the script being executed. `n` is the top stack item and `m` is under the `n` public keys.
+- **Rule:** When SCRIPT_VERIFY_NULLDUMMY is set, the extra stack element under the OP_CHECKMULTISIG or OP_CHECKMULTISIGVERIFY signatures MUST be zero-length. The opcode is the same check. OP_0 pushes that element. A one-byte 0x00 MUST fail. The check runs in the script being executed. `n` is the top stack item and `m` is under the `n` public keys. `n` MUST be from 0 to 20 and `m` MUST be from 0 to `n`. A count outside its range MUST fail the script, whether or not the flag is set.
 - **Specification:** [§5.4.5](PROTOCOL.md#545-bip147-nulldummy-enforcement) **Theorem 5.4.5**, **Theorem 5.4.5.1**
 - **Implementation:** `script::execute_opcode_with_context_full` — Z3 consensus-set `checkmultisig_stack`. `bip_validation::check_bip147` inspects a bare scriptPubKey and is not the connect path.
 
@@ -572,7 +572,7 @@ Script execution, flags, and signature-operation counting.
 ### SC-024
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** OP_ELSE without a matching OP_IF or OP_NOTIF MUST fail. Each OP_ELSE in an open conditional inverts whether that branch executes, including a second OP_ELSE.
+- **Rule:** OP_ELSE without a matching OP_IF or OP_NOTIF MUST fail. Each OP_ELSE in an open conditional inverts whether that branch executes, including a second OP_ELSE. OP_ENDIF without a matching OP_IF or OP_NOTIF MUST fail. A script that ends with a conditional still open MUST fail. A conditional does not carry from one script to the next. A tapscript that succeeds by an OP_SUCCESS opcode is not executed (`TAP-010`).
 - **Specification:** [§5.2](PROTOCOL.md#52-script-execution) EvalScript
 - **Implementation:** `script::eval_script`
 
@@ -661,7 +661,7 @@ Height-dependent, time-dependent, and sequence-lock rules.
 ### CTX-004
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Sequence locks MUST only be enforced when tx.version ≥ 2 and CSV script flag (0x400) is active.
+- **Rule:** Sequence locks MUST only be enforced when tx.version ≥ 2 and LOCKTIME_VERIFY_SEQUENCE is set. Block connection sets it from the csv deployment height, the height at which the CSV script flag (0x400) is also set.
 - **Specification:** [§5.5](PROTOCOL.md#55-sequence-locks-bip68) CalculateSequenceLocks
 - **Implementation:** `sequence_locks::calculate_sequence_locks` — Z3-verified (spec_locked)
 
@@ -1151,7 +1151,7 @@ Segregated witness rules (Orange Paper [§11.1](PROTOCOL.md#111-segregated-witne
 ### SEG-010
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** A witness item, including one empty item, on an input that does not spend a witness program MUST fail that spend.
+- **Rule:** A witness item, including one empty item, on an input that does not spend a witness program MUST fail that spend. An input that spends a witness program directly, not through P2SH, MUST have an empty scriptSig when SCRIPT_VERIFY_WITNESS is set, whatever the program's version.
 - **Specification:** [§11.1.2](PROTOCOL.md#1112-witness-structure-validation)
 - **Implementation:** `script::verify_script` (`witness::witness_stack_is_null`)
 
