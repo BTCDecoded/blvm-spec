@@ -1,8 +1,8 @@
 {
-  "version": "0.0.0-dev+58d6f59",
-  "git_describe": "58d6f59",
-  "sha": "58d6f59b60fbaaa7a245a20ae008c54ef93c986d",
-  "ref": "docs/hashstone-c2-charges-250-1000",
-  "content_sha256": "1c9b16b13e9d356d97de5ccabefa09e1d9548f1360e664c0de98687774b85e4f",
-  "generated_at": "2026-12-31T01:33:07.639Z"
+  "version": "0.0.0-dev+3ddbad1",
+  "git_describe": "3ddbad1",
+  "sha": "3ddbad1e35d42ba45f75c7ba80ea11dd2d672e80",
+  "ref": "docs/unstated-script-rules",
+  "content_sha256": "5bf278318a8c84f1fc30f27feb01ec5795671ef93b3336ebf43245c1d501e192",
+  "generated_at": "2026-12-31T13:43:39.215Z"
 }
