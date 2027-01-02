@@ -1227,7 +1227,7 @@ Taproot spending rules (Orange Paper [§11.2](PROTOCOL.md#112-taproot)).
 ### TAP-010
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** In tapscript, the OP_SUCCESS bytes MUST make the script succeed when present anywhere, including an unexecuted branch. 0x50, 0x62, 0x89, 0x8a, and bb–fe stay in that set. 0xcc stays in that set until CSFS is active. In a legacy or witness-v0 script, the fifteen disabled opcodes fail wherever they stand, and so do OP_VERIF and OP_VERNOTIF. OP_RESERVED, OP_VER, OP_RESERVED1, OP_RESERVED2, and bb–fe fail only when they run.
+- **Rule:** In tapscript, the OP_SUCCESS bytes (0x50, 0x62, 0x7e–0x81, 0x83–0x86, 0x89–0x8a, 0x8d–0x8e, 0x95–0x99, and 0xbb–0xfe, including 0xcc until CSFS is active) MUST make the script succeed when present anywhere, including in an unexecuted branch; 0xff is not an OP_SUCCESS byte and fails only when executed. In a legacy or witness-v0 script, the fifteen disabled opcodes (OP_CAT through OP_RSHIFT) and OP_VERIF/OP_VERNOTIF MUST fail wherever present (executed or not), while OP_RESERVED (0x50), OP_VER (0x62), OP_RETURN (0x6a), OP_RESERVED1 (0x89), OP_RESERVED2 (0x8a), and 0xba–0xff MUST fail only when executed.
 - **Specification:** [§5.2.1](PROTOCOL.md#521-p2sh-push-only-validation) opcode table
 - **Implementation:** `script::is_op_success`, `script::eval_script_with_context_full_inner` — Z3 consensus-set `tapscript_op_success`
 
