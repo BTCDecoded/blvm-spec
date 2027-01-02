@@ -1,8 +1,8 @@
 {
-  "version": "0.0.0-dev+52e73d6",
-  "git_describe": "52e73d6",
-  "sha": "52e73d6877fa2150d4b607f5a6731efb4501095e",
-  "ref": "fix/spec-review-remain",
+  "version": "0.0.0-dev+6c60bf4",
+  "git_describe": "6c60bf4",
+  "sha": "6c60bf40bbf41e5df8555957d617cf522dd5ea5c",
+  "ref": "main",
   "content_sha256": "2ac322bc6ac32c482894876b7ea62b0aa621f1e640f81ac929c3743e98bc76fb",
-  "generated_at": "2027-01-02T11:34:17.596Z"
+  "generated_at": "2027-01-02T13:51:00.876Z"
 }
