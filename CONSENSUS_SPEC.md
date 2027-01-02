@@ -71,14 +71,14 @@ Rules H01–H08 from Orange Paper [§5.3.1](PROTOCOL.md#531-header-validation).
 ### HDR-006
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** A block header compact difficulty field (bits) MUST NOT be zero.
+- **Rule:** A block header's compact difficulty field (bits) MUST decode to a strictly positive, non-negative, non-overflowing 256-bit target that does not exceed the network proof-of-work limit (MAX_TARGET). A zero compact word is one case of a zero target; any non-zero compact word with zero mantissa, sign bit `0x00800000` set with a non-zero mantissa, or a shift overflowing 256 bits is equally invalid.
 - **Specification:** [§5.3.1](PROTOCOL.md#531-header-validation) H06, **F_HeaderBitsFloor**. Unconditional; enforced even without `TimeContext` (§5.3.1 Notes).
 - **Implementation:** `block::header::validate_block_header` — Z3-verified (F_HeaderBitsFloor)
 
 ### HDR-007
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** A block header's compact bits MUST equal `next_required_bits` for that height, and double-SHA256(serialized header) MUST be less than or equal to ExpandTarget(those bits). Matching an ancestor's bits is not a substitute for the hash check. A header that meets an easier self-claimed target is invalid. Off a retarget boundary the required bits are the parent's, except where testnet, testnet4, or regtest allows the proof-of-work limit after a gap of more than two target spacings. Any other walks back to the nearest block that does not state the limit or stands at a retarget. At a retarget the allowance does not apply. On a boundary the required bits are the clamped retarget, capped at the proof-of-work limit. Regtest does not retarget. `connect_block_inner` compares bits when an ancestor callback is supplied, then checks the hash, and does both before BIP54.
+- **Rule:** A block header's compact bits MUST equal the required compact difficulty target for its height, that target MUST be strictly positive, non-negative, non-overflowing, and at most the network proof-of-work limit (MAX_TARGET), and double-SHA256(serialized header) MUST be less than or equal to the expanded 256-bit target. Matching an ancestor's bits is not a substitute for the hash check, and a header that meets an easier self-claimed target is invalid. Off a retarget boundary the required bits are the parent's, except where testnet, testnet4, or regtest allows the proof-of-work limit after a gap of more than two target spacings (walking back to the nearest block that does not state the limit or stands at a retarget; the allowance does not apply at a retarget). On a retarget boundary the required bits are the clamped retarget, capped at the proof-of-work limit. Regtest does not retarget.
 - **Specification:** [§5.3.1](PROTOCOL.md#531-header-validation) H07, [§7.1](PROTOCOL.md#71-difficulty-adjustment) GetNextWorkRequired, [§7.2](PROTOCOL.md#72-block-validation) CheckProofOfWork
 - **Implementation:** `pow::next_required_bits`, `pow::check_proof_of_work`, called from `block::connect::connect_block_inner` — Z3-verified predicate (Tier 1)
 
@@ -1047,21 +1047,21 @@ Difficulty encoding and validation (Orange Paper [§7](PROTOCOL.md#7-proof-of-wo
 ### POW-001
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Compact difficulty bits MUST be > 0 for valid target expansion.
+- **Rule:** For valid proof of work, compact difficulty bits MUST NOT decode to a negative target (sign bit `0x00800000` set with a non-zero mantissa), a zero target (whether `bits == 0` or a non-zero exponent with zero mantissa), a 256-bit overflow, or a target exceeding MAX_TARGET.
 - **Specification:** [§7.1](PROTOCOL.md#71-difficulty-adjustment) **F_ExpandTargetDomain**
 - **Implementation:** `pow::expand_target` — Z3-verified (Tier 1)
 
 ### POW-002
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** A zero mantissa expands to zero. An exponent below 3 shifts the mantissa right. A larger exponent shifts it left, and the encoding overflows when that shift does not fit in 256 bits.
+- **Rule:** Compact target decoding splits bits into an 8-bit exponent, sign bit `0x00800000`, and 23-bit mantissa: a zero mantissa expands to zero (invalid as a block target), an exponent below 3 shifts the mantissa right, and a larger exponent shifts it left; any encoding whose shifted mantissa does not fit in 256 bits overflows and is invalid as a block target.
 - **Specification:** [§7.1](PROTOCOL.md#71-difficulty-adjustment) **F_ExpandTargetZeroMantissa**, **F_ExpandTargetNonZeroMantissa**, **Theorem 7.1.1**
 - **Implementation:** `pow::expand_target` — Z3-verified (F_* formulas)
 
 ### POW-003
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** GetNextWorkRequired result MUST be ≤ MAX_TARGET. It may be 0.
+- **Rule:** The required proof-of-work target for a block MUST satisfy `0 < target ≤ MAX_TARGET`; a zero, negative, overflowed, or over-limit target is invalid.
 - **Specification:** [§7.1](PROTOCOL.md#71-difficulty-adjustment) **Theorem 7.1.2**, **F_NextWorkClamped**
 - **Implementation:** `pow::next_required_bits` — the connect path. `pow::get_next_work_required` still refuses 0 and is not that path.
 
