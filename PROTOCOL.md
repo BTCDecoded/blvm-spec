@@ -228,7 +228,7 @@ Four invariants are universal across this specification and never restated per-f
 
 **Script**: $\mathcal{SC} = \mathbb{S}$ (sequence of [opcodes](https://en.bitcoin.it/wiki/Script))  
 **Witness**: $\mathcal{W} = \mathbb{S}^*$ (stack of byte strings)  
-**Stack**: $\mathcal{ST} = \mathbb{S}^*$ (execution stack, see [Script Execution](#52-script-execution))
+**Stack**: $\mathcal{ST} = \mathbb{S}^*$ (abstract semantic execution stack, see [Script Execution](#52-script-execution)). *Implementation-neutrality note:* modeling stack items as byte strings defines observable conversion behavior (bytes ↔ minimal little-endian sign-magnitude integers ↔ booleans); any internal representation (e.g., typed booleans, integers, and byte vectors) that produces identical conversion and validity outcomes conforms.
 
 ## 4. Consensus Constants
 

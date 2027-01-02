@@ -50,7 +50,7 @@ Rules H01–H08 from Orange Paper [§5.3.1](PROTOCOL.md#531-header-validation).
 ### HDR-003
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** A block header timestamp MUST NOT be zero. (Note: redundant on mainnet at height >= 1 because HDR-005 implies timestamp > MTP >= 1,231,006,505 > 0.)
+- **Rule:** A block header timestamp MUST NOT be zero. *(Derived early-rejection guard: implied by `HDR-005` on every block above genesis where MTP > 0; retained for ID stability.)*
 - **Specification:** [§5.3.1](PROTOCOL.md#531-header-validation) H03. Unconditional; enforced even without `TimeContext` (§5.3.1 Notes).
 - **Implementation:** `block::header::validate_block_header` — Z3-verified (spec_locked)
 
@@ -99,7 +99,7 @@ Rules governing block body composition and connection.
 ### BLK-001
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** A valid block MUST contain at least one transaction.
+- **Rule:** A valid block MUST contain at least one transaction. *(Derived early-rejection guard: implied by `BLK-002`, which requires the first transaction to be a coinbase; retained for ID stability.)*
 - **Specification:** [§5.3](PROTOCOL.md#53-block-validation) ConnectBlock
 - **Implementation:** `block::connect::connect_block_inner` ([§5.3.3](PROTOCOL.md#533-connectblock-pipeline) pipeline) — documented orchestration
 
@@ -113,7 +113,7 @@ Rules governing block body composition and connection.
 ### BLK-003
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Every transaction in a block MUST pass CheckTransaction before the block is accepted.
+- **Rule:** Every transaction in a block MUST satisfy all structural transaction validity rules (`TX-*`) before the block is accepted.
 - **Specification:** [§5.3](PROTOCOL.md#53-block-validation) ConnectBlock
 - **Implementation:** `block::connect::connect_block_inner` → `transaction::check_transaction` — Z3-verified (spec_locked)
 
@@ -210,28 +210,28 @@ Structural and local validation rules for transactions.
 ### TX-002
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Each output value MUST satisfy 0 ≤ value ≤ M_max.
+- **Rule:** Each transaction output value MUST be non-negative (`value ≥ 0`) and at most `M_max` (21,000,000 BTC). *(The upper bound `≤ M_max` is also implied by value conservation and issued supply < 21M BTC under exact integer arithmetic.)*
 - **Specification:** [§5.1](PROTOCOL.md#51-transaction-validation) CheckTransaction, [§4.1](PROTOCOL.md#41-monetary-constants) M_max
 - **Implementation:** `transaction::check_transaction` — Z3-verified (spec_locked)
 
 ### TX-003
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** The sum of output values MUST NOT exceed M_max.
+- **Rule:** The sum of a transaction's output values (computed over exact non-negative integers) MUST NOT exceed `M_max`. *(Derived guard: implied by value conservation and issued supply < 21M BTC when arithmetic does not wrap.)*
 - **Specification:** [§5.1](PROTOCOL.md#51-transaction-validation) CheckTransaction
 - **Implementation:** `transaction::check_transaction` — Z3-verified (spec_locked)
 
 ### TX-004
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** No two inputs in a transaction MUST share the same prevout (intra-transaction duplicate spends forbidden).
+- **Rule:** No two inputs of a transaction MAY reference the same outpoint. *(Derived early-rejection guard: implied by block-level double-spend prohibition; retained for ID stability.)*
 - **Specification:** [§5.1](PROTOCOL.md#51-transaction-validation) CheckTransaction
 - **Implementation:** `transaction::check_transaction` — Z3-verified (spec_locked)
 
 ### TX-005
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Non-coinbase transactions MUST have non-null prevouts on all inputs.
+- **Rule:** Every input of a non-coinbase transaction MUST have a non-null outpoint. *(Derived early-rejection guard: implied by `UTX-007`, since the null outpoint never exists as an unspent output; retained for ID stability.)*
 - **Specification:** [§5.1](PROTOCOL.md#51-transaction-validation) CheckTransaction
 - **Implementation:** `transaction::check_transaction` — Z3-verified (spec_locked)
 
@@ -245,7 +245,7 @@ Structural and local validation rules for transactions.
 ### TX-007
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Transaction stripped size × 4 MUST NOT exceed W_max (per-transaction weight bound).
+- **Rule:** A transaction's witness-stripped serialized size multiplied by 4 MUST NOT exceed `W_max`. *(Derived early-rejection guard: implied by the block weight limit; retained for ID stability.)*
 - **Specification:** [§5.1](PROTOCOL.md#51-transaction-validation) CheckTransaction, CalculateTransactionSize
 - **Implementation:** `transaction::check_transaction`, `transaction::calculate_transaction_size` — Z3-verified (spec_locked)
 
@@ -266,7 +266,7 @@ Structural and local validation rules for transactions.
 ### TX-010
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Coinbase transactions MUST return fee zero from CheckTxInputs.
+- **Rule:** A coinbase transaction contributes zero transaction fee of its own; its output sum is bounded by the block subsidy plus the sum of fees from non-coinbase transactions in the block (see `BLK-006`).
 - **Specification:** [§5.1](PROTOCOL.md#51-transaction-validation) CheckTxInputs
 - **Implementation:** `transaction::check_tx_inputs` — Z3-verified (spec_locked)
 
@@ -411,7 +411,7 @@ Script execution, flags, and signature-operation counting.
 ### SC-001
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Script execution MUST succeed when it terminates with a non-empty stack whose top item is true. A legacy script MAY leave more than one item. Witness v0 and tapscript MUST leave exactly one true item. CLEANSTACK is that one-item requirement for other scripts, and the block script mask MUST NOT set it.
+- **Rule:** Script execution succeeds if and only if it terminates without error with a non-empty stack whose top item evaluates to true. Legacy and P2SH scripts MAY leave more than one item on the stack; witness v0 and tapscript MUST leave exactly one true item on the stack.
 - **Specification:** [§5.2](PROTOCOL.md#52-script-execution) EvalScript
 - **Implementation:** `script::verify_script_with_context_full`, `script::eval_script_with_context_full_inner` — Z3 consensus-set `script_success`
 
@@ -432,14 +432,14 @@ Script execution, flags, and signature-operation counting.
 ### SC-004
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** A stack item MUST NOT exceed L_element (520) bytes. A P2WSH spend MUST apply that limit to every witness element except the last. The last element is the witness script and MUST NOT exceed L_script (10,000) bytes. A P2WPKH spend MUST apply 520 bytes to both witness elements.
+- **Rule:** A pushed or witness stack item MUST NOT exceed `L_element` (520) bytes. In a P2WSH spend, every witness element except the final element (the witness script) MUST NOT exceed 520 bytes, and the witness script MUST NOT exceed `L_script` (10,000) bytes. *(For P2WPKH, any oversized key or signature also fails ECDSA verification.)*
 - **Specification:** [§4.3](PROTOCOL.md#43-script-constants) L_element, [§11.1.2](PROTOCOL.md#1112-witness-structure-validation)
 - **Implementation:** `script::verify_script_with_context_full` — Z3 consensus-set `witness_element_bound`. `witness::validate_segwit_witness_structure` checks every element, including the witness script, and is not the connect path.
 
 ### SC-005
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** When SCRIPT_VERIFY_P2SH is active and scriptPubKey is P2SH, scriptSig MUST pass push-only validation before execution.
+- **Rule:** Once P2SH (BIP16) is active, any input spending a P2SH output script MUST have a push-only `scriptSig`.
 - **Specification:** [§5.2](PROTOCOL.md#52-script-execution) VerifyScript, [§5.2.1](PROTOCOL.md#521-p2sh-push-only-validation) P2SHPushOnlyCheck, **Theorem 5.2.1**
 - **Implementation:** `script::verify_script`, `script::p2sh_push_only_check` — Z3-verified (spec_locked)
 
@@ -471,17 +471,10 @@ Script execution, flags, and signature-operation counting.
 - **Specification:** [§5.2.2](PROTOCOL.md#522-signature-operation-counting) CountWitnessSigOps, [§11.2.8](PROTOCOL.md#1128-tapscript-opcodes-and-sigop-counting-bip-342)
 - **Implementation:** `sigop::count_witness_sigops`, `sigop::count_tapscript_sigops` — Z3-verified (spec_locked)
 
-### SC-010
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** CountTapscriptSigOps MUST count opcodes 0xac, 0xad, and 0xba only at opcode positions, not inside pushes. That count is not the validation budget.
-- **Specification:** [§11.2.8](PROTOCOL.md#1128-tapscript-opcodes-and-sigop-counting-bip-342) CountTapscriptSigOps, Tapscript validation budget
-- **Implementation:** `sigop::count_tapscript_sigops` — Z3-verified (spec_locked). The budget is the execution-time check, not this function.
-
 ### SC-011
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** When SCRIPT_VERIFY_NULLDUMMY is set, the extra stack element under the OP_CHECKMULTISIG or OP_CHECKMULTISIGVERIFY signatures MUST be zero-length. The opcode is the same check. OP_0 pushes that element. A one-byte 0x00 MUST fail. The check runs in the script being executed. `n` is the top stack item and `m` is under the `n` public keys.
+- **Rule:** Once BIP147 (NULLDUMMY) is active, the extra dummy stack element consumed by `OP_CHECKMULTISIG` or `OP_CHECKMULTISIGVERIFY` MUST be zero-length (empty byte string, as pushed by `OP_0`; a one-byte `0x00` MUST fail).
 - **Specification:** [§5.4.5](PROTOCOL.md#545-bip147-nulldummy-enforcement) **Theorem 5.4.5**, **Theorem 5.4.5.1**
 - **Implementation:** `script::execute_opcode_with_context_full` — Z3 consensus-set `checkmultisig_stack`. `bip_validation::check_bip147` inspects a bare scriptPubKey and is not the connect path.
 
@@ -505,20 +498,6 @@ Script execution, flags, and signature-operation counting.
 - **Rule:** Under SCRIPT_VERIFY_MINIMALIF, IF/NOTIF condition bytes MUST be empty or exactly 0x01.
 - **Specification:** [§5.2.4](PROTOCOL.md#524-conditional-opcode-execution) IsMinimalIfCondition, **F_MinimalIfEmptyTrue**, **F_MinimalIfLongFalse**
 - **Implementation:** `script::control_flow::is_minimal_if_condition` — Z3-verified (F_* formulas)
-
-### SC-015
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** Script verification flags MUST be monotone in height (never removed once activated).
-- **Specification:** [§5.2.5](PROTOCOL.md#525-script-verification-flags) CalculateScriptFlags
-- **Implementation:** `block::script_cache::calculate_script_flags_for_block` — Z3-verified (spec_locked)
-
-### SC-016
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** When a block hash is in ScriptFlagExceptions, override flags MUST be used instead of CalculateScriptFlags.
-- **Specification:** [§5.2.6](PROTOCOL.md#526-script-flag-exceptions) ScriptFlagExceptions, GetBlockScriptFlags
-- **Implementation:** `block::script_cache::get_block_script_flags` — Z3-verified (spec_locked)
 
 ### SC-017
 - **Tier:** T1 (Mainnet Consensus)
@@ -595,27 +574,6 @@ UTXO set transitions and invariants.
 - **Rule:** Coinbase ApplyTransaction adds outputs that join and removes no inputs. An output joins the set unless its script begins with `OP_RETURN` or is longer than 10,000 bytes.
 - **Specification:** [§5.3.2](PROTOCOL.md#532-transaction-application-equivalence) ApplyTransaction
 - **Implementation:** the chain set the node reports. `block::apply::apply_transaction` inserts every output; [D-11](SPEC_CORE_DELTA.md#d-11--overlay-inserts-every-output) records that superset.
-
-### UTX-003
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** ApplyTransaction and ApplyTransactionWithId MUST produce identical UTXO results.
-- **Specification:** [§5.3.2](PROTOCOL.md#532-transaction-application-equivalence) **Theorem 5.3.2**
-- **Implementation:** `block::apply::apply_transaction`, `block::apply::apply_transaction_with_id`
-
-### UTX-004
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** ApplyUndo after ConnectBlock MUST restore the prior UTXO set (disconnect idempotency).
-- **Specification:** [§5.3.2](PROTOCOL.md#532-transaction-application-equivalence), [§8.2.1](PROTOCOL.md#821-integration-properties) ConnectBlock-DisconnectBlock Idempotency
-- **Implementation:** `reorganization::disconnect_block` — Z3-verified (spec_locked)
-
-### UTX-005
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** The sum of coin values at a height is at most the subsidies issued through that height. On the main chain it is less: the genesis coinbase is not a coin, two later coinbases overwrote earlier ones of the same id, a coinbase may claim less than `BLK-006` allows, and an output that can never be spent is not a coin.
-- **Specification:** [§8.1](PROTOCOL.md#81-economic-security) **Theorem 8.1** (Coins and issued supply)
-- **Implementation:** `economic::verify_utxo_supply` — spec_locked [§8.1](PROTOCOL.md#81-economic-security). Debug check only. Not a block rejection.
 
 ### UTX-006
 - **Tier:** T1 (Mainnet Consensus)
@@ -717,7 +675,7 @@ Height-dependent, time-dependent, and sequence-lock rules.
 ### CTX-012
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** All monetary arithmetic MUST use checked add/sub to prevent overflow/underflow.
+- **Rule:** All consensus monetary sums and comparisons MUST be evaluated over exact non-negative integers without modular wrap-around, overflow, or underflow.
 - **Specification:** [§13.3.1](PROTOCOL.md#1331-integer-arithmetic-overflowunderflow), **F_FeeArithmeticNonNeg**, **F_FeeArithmeticBounded**
 - **Implementation:** `transaction::check_transaction`, `economic::calculate_fee` — Z3-verified (F_* formulas)
 
@@ -858,13 +816,6 @@ BIP activation rule entries (refer to **[§8 of this register](#8-activation-hei
 - **Specification:** [§11.1](PROTOCOL.md#111-segregated-witness-segwit), [§5.4.5](PROTOCOL.md#545-bip147-nulldummy-enforcement) BIP147Check
 - **Implementation:** `block::script_cache::calculate_base_script_flags_for_block` adds NULLDUMMY at that height. It does not set WITNESS and does not check witness data or the commitment.
 
-### SF-007
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** Taproot (BIP341/342) activation constant MUST be mainnet height 709,632. That constant is not the spending gate.
-- **Specification:** [§11.2](PROTOCOL.md#112-taproot) **F_TaprootActivationMainnet**
-- **Implementation:** `activation::taproot_activation_height` — Z3-verified (F_TaprootActivationMainnet)
-
 ### SF-008
 - **Tier:** T2 (Alternative-Network Consensus)
 - **Confidence:** high
@@ -907,13 +858,6 @@ BIP activation rule entries (refer to **[§8 of this register](#8-activation-hei
 - **Specification:** [§5.4.5](PROTOCOL.md#545-bip147-nulldummy-enforcement)
 - **Implementation:** `block::script_cache::get_block_script_verify_flags_core`. `bip_validation::check_bip147` returns success before the height and is not the connect path.
 
-### SF-014
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** All BIP rules MUST be enforced consistently after their activation heights.
-- **Specification:** [§5.4](PROTOCOL.md#54-bip-validation-rules) **Corollary 5.4.1**
-- **Implementation:** `block::connect::connect_block_inner` ([§5.3.3](PROTOCOL.md#533-connectblock-pipeline) pipeline + Corollary 5.4.1)
-
 ### SF-015
 - **Tier:** T4 (Proposed Soft Forks and Optional Extensions)
 - **Confidence:** high
@@ -937,7 +881,7 @@ Numeric limits referenced by consensus rules (Orange Paper [§4](PROTOCOL.md#4-c
 ### CONST-002
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** No output or total output sum MUST exceed M_max = 21×10⁶×C.
+- **Rule:** No individual output value or sum of output values in a transaction MAY exceed `M_max = 21 × 10⁶ × C`. *(Upper bound also follows from value conservation and total issued supply < `M_max`.)*
 - **Specification:** [§4.1](PROTOCOL.md#41-monetary-constants) M_max
 - **Implementation:** `transaction::check_transaction` — Z3-verified (spec_locked)
 
@@ -996,47 +940,12 @@ Subsidy, supply, and fee rules (Orange Paper [§6](PROTOCOL.md#6-economic-model)
 - **Specification:** [§6.1](PROTOCOL.md#61-block-subsidy) GetBlockSubsidy, **Theorem 6.1.1**, **Theorem 6.1.2**, **F_SubsidyZeroAfter33**, **F_SubsidyZeroAfter64**, **F_SubsidyPiecewise**, **F_SubsidyFloorHalf**
 - **Implementation:** `economic::get_block_subsidy` — Z3-verified (Tier 1 + F_* formulas)
 
-### ECO-002
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** TotalSupply(h) MUST equal the sum of GetBlockSubsidy(i) for i = 0..h.
-- **Specification:** [§6.2](PROTOCOL.md#62-total-supply) TotalSupply
-- **Implementation:** `economic::total_supply` — Z3-verified (spec_locked)
-
-### ECO-003
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** TotalSupply MUST NOT exceed MAX_MONEY at any height. MAX_MONEY is the overflow-guard cap, not the issued supply.
-- **Specification:** [§6.2](PROTOCOL.md#62-total-supply) **Theorem 6.2.2**, **F_TotalSupplyBound**, **F_IssuedSupplyBelowCap**
-- **Implementation:** `economic::total_supply`, `economic::validate_supply_limit` — Z3-verified (F_* formulas)
-
-### ECO-004
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** TotalSupply MUST be monotonically non-decreasing in height.
-- **Specification:** [§6.2](PROTOCOL.md#62-total-supply) **Theorem 6.2.1**, **F_TotalSupplyNonNeg**, **F_TotalSupplyMonoStep**
-- **Implementation:** `economic::total_supply` — Z3-verified (F_* formulas)
-
-### ECO-005
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** ValidateSupplyLimit(h) MUST pass iff TotalSupply(h) ≤ MAX_MONEY.
-- **Specification:** [§6.3](PROTOCOL.md#63-supply-limit-validation) **Theorem 6.3.1**, **F_TotalSupplyBound**, **F_TotalSupplyExact**, **F_IssuedSupplyBelowCap**
-- **Implementation:** `economic::validate_supply_limit` — Z3-verified (spec_locked)
-
 ### ECO-006
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
 - **Rule:** Valid transaction fees MUST be ≥ 0 (inputs ≥ outputs).
 - **Specification:** [§6.5](PROTOCOL.md#65-fee-market) CalculateFee, **F_FeeNonNeg**, **Theorem 6.5**
 - **Implementation:** `economic::calculate_fee` — Z3-verified (F_* formulas)
-
-### ECO-007
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** For every height h ≥ 33×H, TotalSupply(h) MUST equal 2,099,999,997,690,000 satoshis.
-- **Specification:** [§6.2](PROTOCOL.md#62-total-supply) **Theorem 6.2.3**, **F_TotalSupplyExact**
-- **Implementation:** `economic::total_supply` — Z3-verified (F_TotalSupplyExact); production 64-epoch loop is body-locked
 
 ---
 
@@ -1072,13 +981,6 @@ Difficulty encoding and validation (Orange Paper [§7](PROTOCOL.md#7-proof-of-wo
 - **Specification:** [§7.1](PROTOCOL.md#71-difficulty-adjustment) GetNextWorkRequired (Compress step)
 - **Implementation:** `pow::compress_target` — Z3-verified (Tier 1 + spec_locked)
 
-### POW-005
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** CheckProofOfWork MUST be deterministic for fixed header input.
-- **Specification:** [§8.5](PROTOCOL.md#85-deterministic-properties) **Theorem 8.5.1**
-- **Implementation:** `pow::check_proof_of_work` — Z3-verified (Tier 1)
-
 ---
 
 ## 13. SegWit
@@ -1106,13 +1008,6 @@ Segregated witness rules (Orange Paper [§11.1](PROTOCOL.md#111-segregated-witne
 - **Specification:** [§11.1.3](PROTOCOL.md#1113-witness-program-extraction) **F_WitnessProgramLength20Valid**, **F_WitnessProgramLength32Valid**, **F_WitnessProgramLengthInvalid**
 - **Implementation:** `witness::validate_witness_program_length` — Z3-verified (F_* formulas)
 
-### SEG-004
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** `IsSegWitTransaction` is true when the transaction creates a v0 output (22 or 34 bytes, OP_0 PUSH20 or PUSH32). That predicate MUST NOT reject a transaction that spends a witness program and creates none, and it MUST NOT gate `SCRIPT_VERIFY_WITNESS`.
-- **Specification:** [§11.1.6](PROTOCOL.md#1116-segwit-transaction-detection) IsSegWitTransaction
-- **Implementation:** `segwit::is_segwit_transaction` — Z3-verified (spec_locked)
-
 ### SEG-005
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
@@ -1126,13 +1021,6 @@ Segregated witness rules (Orange Paper [§11.1](PROTOCOL.md#111-segregated-witne
 - **Rule:** Nested P2WPKH/P2WSH-in-P2SH MUST use SigVersion WitnessV0 and BIP143 sighash.
 - **Specification:** [§11.1.8](PROTOCOL.md#1118-nested-segwit-p2wsh-in-p2sh-p2wpkh-in-p2sh) **Theorem 11.1.2**
 - **Implementation:** `script::verify_script` — Z3-verified (spec_locked)
-
-### SEG-007
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** Empty witness stack (|w| = 0) MUST be considered empty by IsWitnessEmpty.
-- **Specification:** [§11.1.2](PROTOCOL.md#1112-witness-structure-validation) **F_WitnessEmptyByLength**
-- **Implementation:** `witness::is_witness_empty` — Z3-verified (F_* formulas)
 
 ### SEG-008
 - **Tier:** T1 (Mainnet Consensus)
@@ -1171,7 +1059,7 @@ Taproot spending rules (Orange Paper [§11.2](PROTOCOL.md#112-taproot)).
 ### TAP-002
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Inputs spending P2TR outputs MUST have empty scriptSig.
+- **Rule:** Inputs spending any native witness program (including P2TR) MUST have an empty `scriptSig` (general BIP141 native-witness rule).
 - **Specification:** [§11.2](PROTOCOL.md#112-taproot) **Theorem 11.2.1**
 - **Implementation:** `taproot::validate_taproot_transaction` — Z3-verified (spec_locked)
 
@@ -1192,7 +1080,7 @@ Taproot spending rules (Orange Paper [§11.2](PROTOCOL.md#112-taproot)).
 ### TAP-005
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Key-path witness MUST have 1 element of 64 or 65 bytes; 65-byte form MUST NOT end with explicit 0x00 sighash byte.
+- **Rule:** After stripping any optional annex (when ≥ 2 witness elements are present and the last begins with `0x50`), a witness stack of 0 elements is invalid, 1 element selects key-path spend, and ≥ 2 elements selects script-path spend. In a key-path spend, the single signature element MUST be 64 bytes or 65 bytes (with a valid non-`0x00` sighash byte) and verify under BIP340.
 - **Specification:** [§11.2.4](PROTOCOL.md#1124-taproot-witness-structure) ValidateTaprootWitnessStructure
 - **Implementation:** `witness::validate_taproot_witness_structure` — Z3-verified (spec_locked)
 
@@ -1234,7 +1122,7 @@ Taproot spending rules (Orange Paper [§11.2](PROTOCOL.md#112-taproot)).
 ### TAP-011
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** In a tapscript, OP_CHECKSIG and OP_CHECKSIGVERIFY have no numeric argument. An empty signature is false. An empty key fails. A key that is neither empty nor 32 bytes accepts a non-empty signature when SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_PUBKEYTYPE is clear.
+- **Rule:** In a tapscript, `OP_CHECKSIG` and `OP_CHECKSIGVERIFY` take no numeric argument: an empty signature evaluates to false, an empty public key fails the script, a 32-byte key verifies via BIP340, and any non-empty public key of length other than 32 bytes succeeds for any non-empty signature (upgradable public key version in consensus).
 - **Specification:** [§11.2.8](PROTOCOL.md#1128-tapscript-opcodes-and-sigop-counting-bip-342) tapscript OP_CHECKSIG
 - **Implementation:** `script::eval_checksig_tapscript`
 
@@ -1272,13 +1160,6 @@ Reorg and chain-work rules (Orange Paper [§11.3](ARCHITECTURE.md#113-chain-reor
 - **Specification:** [§11.3](ARCHITECTURE.md#113-chain-reorganization) CalculateChainWork
 - **Implementation:** `reorganization::calculate_chain_work`, `pow::get_block_proof` — Z3-verified (Tier 1)
 
-### REORG-003
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** DisconnectBlock with undo log MUST perfectly invert ConnectBlock. The IBD undo log reads each spent coin from the view the block was checked against. A missing spent coin is an error. An output that replaces a coin already in that view records the replaced coin. An empty log is not a successful disconnect.
-- **Specification:** [§11.3.1](ARCHITECTURE.md#1131-undo-log-pattern) DisconnectBlock, [§8.2.1](PROTOCOL.md#821-integration-properties) Idempotency Property
-- **Implementation:** `reorganization::disconnect_block`, `block::script_cache::undo_log_from_overlay` — disconnect predicate Z3-verified (spec_locked)
-
 ### REORG-004
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
@@ -1299,41 +1180,6 @@ Reorg and chain-work rules (Orange Paper [§11.3](ARCHITECTURE.md#113-chain-reor
 
 Cross-cutting security invariants (Orange Paper [§8](PROTOCOL.md#8-security-properties)).
 
-### SEC-001
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** ComputeMerkleRoot MUST be deterministic for fixed input hash list.
-- **Specification:** [§8.4.1](PROTOCOL.md#841-computemerkleroot) **F_MerkleMutationRejected**, **Theorem 8.4.1**
-- **Implementation:** `mining::calculate_merkle_root` — Z3-verified (spec_locked)
-
-### SEC-002
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** ConnectBlock MUST be deterministic for fixed block, UTXO set, and height.
-- **Specification:** [§8.5](PROTOCOL.md#85-deterministic-properties) **Theorem 8.5.3**
-- **Implementation:** `block::connect_block` — Z3-verified (spec_locked)
-
-### SEC-003
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** ApplyTransaction MUST be deterministic and side-effect-free.
-- **Specification:** [§8.5](PROTOCOL.md#85-deterministic-properties) **Theorem 8.5.2**, [§5.3.2](PROTOCOL.md#532-transaction-application-equivalence) **Corollary 5.3.2.1**
-- **Implementation:** `block::apply::apply_transaction` — Z3-verified (spec_locked)
-
-### SEC-004
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** For every height at or above `33 × 210,000`, total supply MUST equal 2,099,999,997,690,000 satoshis. The integer schedule does not reach 21 million BTC.
-- **Specification:** [§8.1](PROTOCOL.md#81-economic-security) **Theorem 8.2**, [§6.2](PROTOCOL.md#62-total-supply) **Theorem 6.2.3**
-- **Implementation:** `economic::total_supply` — Z3-verified (spec_locked)
-
-### SEC-005
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** Script execution MUST be bounded in time and space O(L_ops).
-- **Specification:** [§8.3](PROTOCOL.md#83-cryptographic-security) **Theorem 8.4**
-- **Implementation:** `script::eval_script` — Z3-verified (spec_locked)
-
 ---
 
 ## 17. Engineering Invariants
@@ -1353,20 +1199,6 @@ Implementation safety properties (Orange Paper [§13.3](PROTOCOL.md#133-engineer
 - **Rule:** Malformed or truncated wire data MUST be rejected deterministically.
 - **Specification:** [§13.3.4](PROTOCOL.md#1334-parser-determinism) Parser Determinism
 - **Implementation:** `blvm_primitives::serialization::*` — Z3-verified (property tests)
-
-### ENG-003
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** The locktime type boundary at 500,000,000 is the CLTV rule only.
-- **Specification:** [§13.3.5](PROTOCOL.md#1335-integration-proofs) **Theorem 13.3.5.1**
-- **Implementation:** `locktime::get_locktime_type` — Z3-verified (F_* formulas)
-
-### ENG-004
-- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
-- **Confidence:** high
-- **Rule:** ConnectBlock MUST enforce subsidy, fees, and supply-limit economic invariants together.
-- **Specification:** [§13.3.5](PROTOCOL.md#1335-integration-proofs) **Theorem 13.3.5.3**
-- **Implementation:** `block::connect::connect_block_inner` + `economic::check_coinbase_subsidy` + `economic::verify_utxo_supply` ([§5.3.3](PROTOCOL.md#533-connectblock-pipeline))
 
 ---
 
@@ -1404,7 +1236,24 @@ Relay and mempool rules (Orange Paper [§9](PROTOCOL.md#9-mempool-protocol)). Th
 
 ---
 
-## 19. Gaps Register
+## 19. Rules by Purpose Index
+
+Entries in this register keep stable component-based identifiers (`HDR-*`, `BLK-*`, `TX-*`, `CB-*`, `SC-*`, `UTX-*`, `CTX-*`, `SF-*`, `CONST-*`, `ECO-*`, `POW-*`, `SEG-*`, `TAP-*`). The table below indexes active mainnet consensus rules by purpose (checklists exclude inactive proposals such as BIP54 and omit non-protocol checkpoints):
+
+| Purpose Class | Summary of Active Mainnet Consensus Rules |
+|---|---|
+| **Meaning: Header** | Proof-of-work hash meets required target (`HDR-006`, `HDR-007`, `POW-*`); timestamp strictly above MTP and ≤ 2 hours ahead (`HDR-004`, `HDR-005`); minimum header versions after BIP34/66/65 (`HDR-001`, `HDR-002`). |
+| **Meaning: Block** | Coinbase claim ≤ subsidy + fees (`BLK-006`, `ECO-*`); BIP34 coinbase height (`CB-*`); BIP30 no duplicate of unspent txid (`CB-005`, `CB-006`); witness commitment structure (`CB-009`, `SEG-005`). |
+| **Meaning: Transaction** | Non-empty inputs and outputs (`TX-001`); non-negative output values and exact conservation of value (`TX-002`, `CTX-012`); prevouts exist, unspent, and no double-spend (`UTX-007`); coinbase maturity (`CB-*`); absolute & relative locktimes (`CTX-*`); script and witness verification (`BLK-005`, `SC-*`, `SEG-*`, `TAP-*`). |
+| **Denial-of-Service Bounds** | Block weight limit `W_max = 4,000,000` (`BLK-011`, `CONST-*`); block sigop cost limit `S_max = 80,000` and 20-key multisig bound (`SC-007`–`009`, `CONST-*`); tapscript signature validation budget (`TAP-*`). |
+| **Historical Artifacts** | Strict block transaction order / no forward intra-block references; single coinbase in position 0 (`BLK-002`); coinbase scriptSig length 2–100 bytes; unspendable genesis coinbase; compact-target sign bit; script push (520 B), size (10,000 B), op-count (201), and stack-depth (1,000) limits; extra dummy stack element consumed by `OP_CHECKMULTISIG`. |
+| **Derived / Early-Rejection Guards** | `HDR-003` (timestamp ≠ 0), `BLK-001` (≥ 1 tx), `TX-003` / `CONST-002` (output sum ≤ 21M BTC), `TX-004` (intra-tx duplicate prevout), `TX-005` (non-null non-coinbase prevout), `TX-007` (tx stripped size × 4 ≤ `W_max`). Retained for ID stability; removing any of them changes no block's validity once the rules above hold. |
+
+> **Derived Theorems & Implementation Scaffolding (Tier 5):** All 24 Tier 5 entries (derived supply theorems, function-equivalence checks, undo-log invariants, and determinism/complexity proof obligations) have been moved to [VERIFICATION_APPENDIX.md](VERIFICATION_APPENDIX.md) with all IDs preserved verbatim.
+
+---
+
+## 20. Gaps Register
 
 No open gaps as of 2026-06-18.
 

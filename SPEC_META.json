@@ -1,8 +1,8 @@
 {
-  "version": "0.0.0-dev+58d6f59",
-  "git_describe": "58d6f59",
-  "sha": "58d6f59b60fbaaa7a245a20ae008c54ef93c986d",
-  "ref": "docs/hashstone-c2-charges-250-1000",
-  "content_sha256": "1c9b16b13e9d356d97de5ccabefa09e1d9548f1360e664c0de98687774b85e4f",
-  "generated_at": "2026-12-31T01:33:07.639Z"
+  "version": "0.0.0-dev+09b54d5",
+  "git_describe": "09b54d5",
+  "sha": "09b54d5ad7a7baece7d98c2832b7447f6b9b1575",
+  "ref": "docs/spec-t5-appendix-neutral-vocab-purpose-index",
+  "content_sha256": "1f2623dca723a3d91a8c02874d8b30e52dd49f5ede7f761821ed1aa474a7b2fc",
+  "generated_at": "2027-01-02T02:17:02.786Z"
 }
