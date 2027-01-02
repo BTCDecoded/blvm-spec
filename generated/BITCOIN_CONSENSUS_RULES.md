@@ -36,8 +36,9 @@ BLVM Rust paths and Z3 verification lines are stripped here. Rule IDs are preser
 3. **HDR-003 (Zero timestamp)**: Redundant on mainnet at `height >= 1` because `HDR-005` (`timestamp > MTP`) implies `timestamp > 1,231,006,505 > 0` (proven in `lean/SpecLock/Chain.lean`).
 4. **REORG-001 / ARCHITECTURE.md 11.3**: Fork choice selects the **valid** chain with strictly greater cumulative proof-of-work (cross-referenced from `PROTOCOL.md` 5.3, proven in `lean/SpecLock/Chain.lean`).
 5. **SC-022 / PROTOCOL.md 5.4.5 (Script integer width)**: General numeric opcodes enforce a 4-byte maximum (`L_num_default = 4`), while `OP_CHECKLOCKTIMEVERIFY` and `OP_CHECKSEQUENCEVERIFY` allow 5-byte operands (`L_num_locktime = 5`, proven in `lean/SpecLock/ScriptNum.lean`).
-6. **BLK-005 (Assume-valid)**: Script validity is Tier 1; skipping scripts on buried ancestors of an assumed-valid block is an optional Tier 5 sync optimization that falls back to full validation on any hash mismatch.
-7. **UTX-001 / UTX-002 (Provably unspendable outputs)**: Excluding `OP_RETURN` and `>10,000`-byte scripts from the UTXO set is kept in Tier 1 for canonical UTXO-set hash parity.
+6. **BLK-005 (Script validity)**: Every transaction script MUST be valid. Skipping scripts on buried ancestors of an assumed-valid block is a sync optimization, not a validity rule.
+7. **Identity versus validity**: A merkle-root mismatch, CVE-2012-2459 mutation, witness-commitment mismatch, or unexpected witness data rejects the received bytes. The header hash is not marked permanently invalid.
+8. **UTX-001 / UTX-002 (Provably unspendable outputs)**: Excluding `OP_RETURN` and `>10,000`-byte scripts from the UTXO set is kept in Tier 1 for canonical UTXO-set hash parity.
 
 ## 1. Header Validation
 
@@ -66,7 +67,7 @@ BLVM Rust paths and Z3 verification lines are stripped here. Rule IDs are preser
 - **Specification:** [§5.3.1](PROTOCOL.md#531-header-validation) H06, **F_HeaderBitsFloor**. Unconditional; enforced even without `TimeContext` (§5.3.1 Notes).
 
 ### HDR-007
-- **Rule:** A block header's compact bits MUST equal `next_required_bits` for that height, and double-SHA256(serialized header) MUST be less than or equal to ExpandTarget(those bits). Matching an ancestor's bits is not a substitute for the hash check. A header that meets an easier self-claimed target is invalid. Off a retarget boundary the required bits are the parent's, except where testnet, testnet4, or regtest allows the proof-of-work limit after a gap of more than two target spacings. Any other walks back to the nearest block that does not state the limit or stands at a retarget. At a retarget the allowance does not apply. On a boundary the required bits are the clamped retarget, capped at the proof-of-work limit. Regtest does not retarget. `connect_block_inner` compares bits when an ancestor callback is supplied, then checks the hash, and does both before BIP54.
+- **Rule:** A block header's compact bits MUST equal the required bits for that height. Those bits MUST NOT have the compact sign bit set, MUST NOT expand to zero, and MUST NOT overflow 256 bits. Double-SHA256(serialized header) MUST be less than or equal to ExpandTarget(those bits). Matching an ancestor's bits is not a substitute for the hash check. A header that meets an easier self-claimed target is invalid. Off a retarget boundary the required bits are the parent's, except where testnet, testnet4, or regtest allows the proof-of-work limit after a gap of more than two target spacings. Any other walks back to the nearest block that does not state the limit or stands at a retarget. At a retarget the allowance does not apply. On a boundary the required bits are the clamped retarget, capped at the proof-of-work limit. Regtest does not retarget.
 - **Specification:** [§5.3.1](PROTOCOL.md#531-header-validation) H07, [§7.1](PROTOCOL.md#71-difficulty-adjustment) GetNextWorkRequired, [§7.2](PROTOCOL.md#72-block-validation) CheckProofOfWork
 
 ### HDR-008
@@ -88,11 +89,11 @@ BLVM Rust paths and Z3 verification lines are stripped here. Rule IDs are preser
 - **Specification:** [§5.3](PROTOCOL.md#53-block-validation) ConnectBlock
 
 ### BLK-004
-- **Rule:** Every transaction in a block MUST pass CheckTxInputs against the evolving UTXO set at the connecting height.
+- **Rule:** Every transaction in a block MUST pass CheckTxInputs against the evolving UTXO set at the connecting height. A transaction MUST NOT spend an output created by a later transaction in the same block.
 - **Specification:** [§5.3](PROTOCOL.md#53-block-validation) ConnectBlock
 
 ### BLK-005
-- **Rule:** Every transaction in a block MUST pass script verification (VerifyScript) against the evolving UTXO set. (Optional Tier 5 sync optimization: a node MAY skip VerifyScript for ancestors of an assumed-valid block under the best header with two weeks of work above it, while still counting sigop cost and falling back to full verification on any hash mismatch.)
+- **Rule:** Every transaction in a block MUST pass script verification against the evolving UTXO set.
 - **Specification:** [§5.3](PROTOCOL.md#53-block-validation) ConnectBlock, [§5.2](PROTOCOL.md#52-script-execution) VerifyScript
 
 ### BLK-006
@@ -108,11 +109,11 @@ BLVM Rust paths and Z3 verification lines are stripped here. Rule IDs are preser
 - **Specification:** [§5.2.2](PROTOCOL.md#522-signature-operation-counting) GetTransactionSigOpCost, [§4.2](PROTOCOL.md#42-block-constants) S_max
 
 ### BLK-009
-- **Rule:** The block transaction merkle root MUST match ComputeMerkleRoot over transaction txids.
+- **Rule:** The block transaction merkle root MUST match ComputeMerkleRoot over transaction txids. A mismatch rejects the received bytes. The header hash MUST NOT be marked permanently invalid.
 - **Specification:** [§8.4.1](PROTOCOL.md#841-computemerkleroot) ComputeMerkleRoot, **Theorem 8.5**
 
 ### BLK-010
-- **Rule:** The merkle tree MUST reject blocks where identical adjacent hashes appear at any level (CVE-2012-2459).
+- **Rule:** The merkle tree MUST reject blocks where identical adjacent hashes appear at any level (CVE-2012-2459). That rejection is of the received bytes. The header hash MUST NOT be marked permanently invalid.
 - **Specification:** [§8.4.1](PROTOCOL.md#841-computemerkleroot) ComputeMerkleRoot, **Theorem 8.6**, **Corollary 8.1**
 
 ### BLK-011
@@ -224,7 +225,7 @@ BLVM Rust paths and Z3 verification lines are stripped here. Rule IDs are preser
 - **Specification:** [§4.2](PROTOCOL.md#42-block-constants) R (coinbase maturity constant)
 
 ### CB-009
-- **Rule:** When SegWit is active, if the coinbase contains a witness commitment output it MUST have a valid 32-byte coinbase witness reserved value and matching witness commitment hash (even if zero transactions carry witness data); if no commitment output is present, no input MAY carry any witness item (including one empty item).
+- **Rule:** When SegWit is active, if the coinbase contains a witness commitment output it MUST have a valid 32-byte coinbase witness reserved value and matching witness commitment hash (even if zero transactions carry witness data); if no commitment output is present, no input MAY carry any witness item (including one empty item). A commitment or unexpected-witness failure rejects the received bytes. The header hash MUST NOT be marked permanently invalid.
 - **Specification:** [§11.1.5](PROTOCOL.md#1115-witness-commitment-validation) ValidateWitnessCommitment
 
 ### CB-010
@@ -320,7 +321,7 @@ BLVM Rust paths and Z3 verification lines are stripped here. Rule IDs are preser
 - **Specification:** [§8.1](PROTOCOL.md#81-economic-security) Conservation of Value
 
 ### UTX-007
-- **Rule:** Spent prevouts MUST exist in the UTXO set before a non-coinbase transaction is accepted.
+- **Rule:** Spent prevouts MUST exist in the UTXO set before a non-coinbase transaction is accepted. The genesis coinbase is not in that set, so a spend of it MUST fail.
 - **Specification:** [§5.1](PROTOCOL.md#51-transaction-validation) CheckTxInputs
 
 ## 7. Contextual Validation and Sequence Locks
@@ -380,7 +381,7 @@ BLVM Rust paths and Z3 verification lines are stripped here. Rule IDs are preser
 ## 8. Mainnet Soft Fork Activations
 
 ### SF-001
-- **Rule:** The block script mask MUST include SCRIPT_VERIFY_P2SH at every height, except when a script-flag exception replaces the mask. Height 173,805 is the BIP16 gate inside CalculateScriptFlags, and that function is not the connect mask.
+- **Rule:** The block script mask MUST include SCRIPT_VERIFY_P2SH at every height, except on a script-flag exception block.
 - **Specification:** [§5.2.5](PROTOCOL.md#525-script-verification-flags) block script mask
 
 ### SF-002
@@ -470,7 +471,7 @@ BLVM Rust paths and Z3 verification lines are stripped here. Rule IDs are preser
 - **Specification:** [§7.1](PROTOCOL.md#71-difficulty-adjustment) **F_ExpandTargetZeroMantissa**, **F_ExpandTargetNonZeroMantissa**, **Theorem 7.1.1**
 
 ### POW-003
-- **Rule:** GetNextWorkRequired result MUST be ≤ MAX_TARGET. It may be 0.
+- **Rule:** The required compact bits MUST expand to a target that is positive, not overflowed, and at most MAX_TARGET. A required target of zero is not proof of work.
 - **Specification:** [§7.1](PROTOCOL.md#71-difficulty-adjustment) **Theorem 7.1.2**, **F_NextWorkClamped**
 
 ### POW-004
@@ -546,7 +547,7 @@ BLVM Rust paths and Z3 verification lines are stripped here. Rule IDs are preser
 - **Specification:** [§11.2.8](PROTOCOL.md#1128-tapscript-opcodes-and-sigop-counting-bip-342) Tapscript Opcodes
 
 ### TAP-010
-- **Rule:** In tapscript, the OP_SUCCESS bytes MUST make the script succeed when present anywhere, including an unexecuted branch. 0x50, 0x62, 0x89, 0x8a, and bb–fe stay in that set. 0xcc stays in that set until CSFS is active. In a legacy or witness-v0 script, the fifteen disabled opcodes fail wherever they stand, and so do OP_VERIF and OP_VERNOTIF. OP_RESERVED, OP_VER, OP_RESERVED1, OP_RESERVED2, and bb–fe fail only when they run.
+- **Rule:** In tapscript, the OP_SUCCESS bytes MUST make the script succeed when present anywhere, including an unexecuted branch. 0x50, 0x62, 0x89, 0x8a, and bb–fe stay in that set. 0xcc stays in that set until CSFS is active. 0xba is OP_CHECKSIGADD in tapscript and is not OP_SUCCESS. 0xff is not OP_SUCCESS. In a legacy or witness-v0 script, the fifteen disabled opcodes fail wherever they stand, and so do OP_VERIF and OP_VERNOTIF. OP_RESERVED, OP_VER, OP_RESERVED1, OP_RESERVED2, OP_RETURN, 0xba, and bb–ff fail only when they run.
 - **Specification:** [§5.2.1](PROTOCOL.md#521-p2sh-push-only-validation) opcode table
 
 ### TAP-011
