@@ -4,19 +4,19 @@ Generated automatically from `tier-manifest.json` via `scripts/generate-tier-vie
 
 ## Summary Counts
 
-| Tier | Description | Sections (of 103) | Rules (of 172) |
+| Tier | Description | Sections (of 110) | Rules (of 172) |
 |------|-------------|-----------------:|---------------:|
 | **T1** | T1 (Mainnet Consensus) | 59 | 129 |
 | **T2** | T2 (Alternative-Network Consensus) | 1 | 3 |
 | **T3a** | T3a (P2P Wire Interop) | 7 | 0 |
 | **T3b** | T3b (Relay and Mempool Policy) | 4 | 7 |
-| **T4** | T4 (Proposed Soft Forks and Optional Extensions) | 6 | 9 |
+| **T4** | T4 (Proposed Soft Forks and Optional Extensions) | 13 | 9 |
 | **T5** | T5 (Derived Theorems, Proofs, and Implementation Scaffolding) | 26 | 24 |
 
-Confidence breakdown (sections): high=102, medium=1, low=0.
+Confidence breakdown (sections): high=109, medium=1, low=0.
 Confidence breakdown (rules): high=172, medium=0, low=0.
 
-## Part 1: Every Numbered Section in `PROTOCOL.md` and `ARCHITECTURE.md` (103 sections)
+## Part 1: Every Numbered Section in `PROTOCOL.md` and `ARCHITECTURE.md` (110 sections)
 
 | File | Section | Title | Tier | Confidence | Evidence | What Would Change It |
 |------|---------|-------|------|------------|----------|----------------------|
@@ -103,6 +103,13 @@ Confidence breakdown (rules): high=172, medium=0, low=0.
 | `PROTOCOL.md` | 11.2.8 | Tapscript Opcodes and SigOp Counting (BIP 342) | **T1** | medium | Tapscript opcodes (OP_CHECKSIGADD, disabled CHECKMULTISIG, OP_SUCCESS, 50 + witness_size validation weight budget) are T1 (BIP342 / canonical script interpreter rules), but CountTapscriptSigOps (SC-010) is a non-budget BLVM helper (T5). | Moving CountTapscriptSigOps (SC-010) out of 11.2.8 to T5 would raise confidence to high. |
 | `PROTOCOL.md` | 11.4 | UTXO Commitments | **T4** | high | PROTOCOL.md 11.4 explicitly states UTXO commitments are not consensus-active on Bitcoin mainnet; mainnet consensus has no UTXO commitment consensus rule. | Mainnet soft-fork activation of UTXO commitments would move this to T1. |
 | `PROTOCOL.md` | 11.5 | Signet (BIP325) | **T2** | high | Signet challenge script validation (BIP325) runs only when network_params.signet_blocks is true (block validation rules; mainnet is false). | Only affects Signet nodes; mainnet nodes never execute Signet checks. |
+| `PROTOCOL.md` | 11.6 | Post-Quantum Extensions: P2MR (BIP 360), Hashcover (SHRINCS), Hashstone (P-521), and PANIC (CHECKSIGMUX) | **T4** | high | PROTOCOL.md 11.6 states the post-quantum extensions are not consensus-active on Bitcoin mainnet. | Mainnet activation of BIP 360, Hashcover, Hashstone, or PANIC would move the activated subsection to T1. |
+| `PROTOCOL.md` | 11.6.1 | P2MR Output Script and Control Block (BIP 360) | **T4** | high | BIP 360 P2MR is specified as inactive on Bitcoin mainnet. | Mainnet activation of BIP 360 would move this section to T1. |
+| `PROTOCOL.md` | 11.6.2 | SHRINCS Signature Format and Sizing (Draft v0.2.0) | **T4** | high | SHRINCS signature format is specified as inactive on Bitcoin mainnet. | Mainnet activation of Hashcover or SHRINCS would move this section to T1. |
+| `PROTOCOL.md` | 11.6.3 | OP_CHECKSHRINCS Opcodes, Validation Weight, and Element Limits | **T4** | high | OP_CHECKSHRINCS opcodes are specified as inactive on Bitcoin mainnet. | Mainnet activation of Hashcover opcodes would move this section to T1. |
+| `PROTOCOL.md` | 11.6.4 | Optional Delving P2MR Extensions (SHRINCSnet Profile) | **T4** | high | Optional Delving P2MR extensions are a SHRINCSnet profile, not mainnet consensus. | Mainnet activation of the Delving P2MR profile would move this section to T1. |
+| `PROTOCOL.md` | 11.6.5 | Hashstone Tapscript Leaf `0xc2` (SHRINCS and packed66 P-521) | **T4** | high | Hashstone tapscript leaf 0xc2 is specified as inactive on Bitcoin mainnet. | Mainnet activation of Hashstone would move this section to T1. |
+| `PROTOCOL.md` | 11.6.6 | PANIC and CHECKSIGMUX Leaf `0xc2` | **T4** | high | PANIC and CHECKSIGMUX leaf 0xc2 are specified as inactive on Bitcoin mainnet. | Mainnet activation of PANIC or CHECKSIGMUX would move this section to T1. |
 | `PROTOCOL.md` | 12.2 | Coinbase Transaction | **T5** | high | CreateCoinbaseTransaction is a miner template constructor, not a validator check; its consensus validation rules duplicate T1 (CB-001..009, BLK-006), while its nLockTime = height - 1 rule references inactive BIP54 (T4). | Josh's decision on whether mining template rules belong in T3b/T5 or a separate mining profile would resolve low confidence. |
 | `PROTOCOL.md` | 12.4 | Block Template Interface | **T5** | high | BlockTemplate interface (getBlockHeader, getBlock, submitSolution) is a mining software API, not a consensus rule; a validating node never needs it. | Josh's decision on whether mining interfaces stay in T5 or a separate optional mining tier would resolve low confidence. |
 | `PROTOCOL.md` | 13.3 | Engineering Invariants | **T5** | high | Introductory paragraph to subsections 13.3.1-13.3.6. | Would change only if standalone rules were placed above 13.3.1. |
@@ -140,7 +147,7 @@ Confidence breakdown (rules): high=172, medium=0, low=0.
 | `BLK-002` | **T1** | high | block validation rules requires vtx[0]->IsCoinBase() and no other tx IsCoinBase(). | Would change only via a mainnet consensus fork. |
 | `BLK-003` | **T1** | high | block validation rules CheckBlock calls CheckTransaction on every tx in block.vtx. | Would change only via a mainnet consensus fork. |
 | `BLK-004` | **T1** | high | block validation rules ConnectBlock calls Consensus::CheckTxInputs on every non-coinbase tx against evolving UTXO set view. | Would change only via a mainnet consensus fork. |
-| `BLK-005` | **T1** | high | Validating every tx script is T1 (block validation rules ConnectBlock), but the assume-valid skip clause is an optional local sync optimization (not required for consensus; Echo runs every script). | Splitting BLK-005 into T1 (all scripts must be valid) and T5/optional (assume-valid skip) plus updating implementation-delta notes D-12 would raise confidence to high. |
+| `BLK-005` | **T1** | high | Every transaction script must be valid for the block to be accepted. Skipping scripts on buried ancestors is a sync optimization, not a validity rule. | Would change only via a mainnet consensus fork. |
 | `BLK-006` | **T1** | high | block validation rules ConnectBlock rejects coinbase GetValueOut() > nFees + GetBlockSubsidy(nHeight). | Would change only via a mainnet consensus fork. |
 | `BLK-007` | **T1** | high | block validation rules rejects GetBlockWeight(block) > MAX_BLOCK_WEIGHT (4,000,000). | Would change only via a mainnet consensus fork. |
 | `BLK-008` | **T1** | high | block validation rules rejects nSigOpsCost > MAX_BLOCK_SIGOPS_COST (80,000). | Would change only via a mainnet consensus fork. |
@@ -232,7 +239,7 @@ Confidence breakdown (rules): high=172, medium=0, low=0.
 | `SF-006` | **T1** | high | network chain parameters sets mainnet SegwitHeight = 481824 (NULLDUMMY + witness commitment). | Fixed historical mainnet activation. |
 | `SF-007` | **T5** | high | Taproot mainnet activation height 709,632 is historical, though SF-007 itself notes it is NOT the spending gate because SC-017 enables SCRIPT_VERIFY_TAPROOT at every height except block 692,261 (block validation rules, network chain parameters). | Josh's decision on whether non-gating historical constant 709,632 stays in T1 or moves to T5 would resolve medium confidence. |
 | `SF-008` | **T2** | high | Testnet (2,011,968), regtest (0), and signet (1) Taproot activation constants affect only non-mainnet networks. | Zero effect on Bitcoin mainnet. |
-| `SF-009` | **T4** | high | BIP54 version-bits signal bit 15 is NOT deployed on Bitcoin mainnet (network consensus parameters; BIP54 regtest-only implementation proposal). | Mainnet BIP54 deployment specifying bit 15 would move SF-009 to T1. |
+| `SF-009` | **T4** | high | BIP54 assigns no version-bits deployment. Until a deployment is published, BIP54 stays inactive on mainnet. | A published mainnet BIP54 deployment would move SF-009 to T1. |
 | `SF-010` | **T4** | high | IsBip54ActiveAt gates inactive BIP54 rules (no mainnet activation in canonical or BIP54). | Mainnet activation of BIP54 would move SF-010 to T1. |
 | `SF-011` | **T1** | high | Before mainnet height 363,725, SCRIPT_VERIFY_DERSIG is unset in BlockScriptFlags (block validation rules); historical non-DER signatures exist on mainnet. | Fixed historical mainnet behavior. |
 | `SF-012` | **T1** | high | Before mainnet height 227,931, BIP90 imposes no version floor (block validation rules ValidateBlockHeaderContext). | Fixed historical mainnet behavior. |

@@ -1,0 +1,37 @@
+name: Check tier views
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'PROTOCOL.md'
+      - 'ARCHITECTURE.md'
+      - 'CONSENSUS_SPEC.md'
+      - 'TIERS.md'
+      - 'tier-manifest.json'
+      - 'generated/**'
+      - 'scripts/generate-tier-views.py'
+      - '.github/workflows/tier-views.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'PROTOCOL.md'
+      - 'ARCHITECTURE.md'
+      - 'CONSENSUS_SPEC.md'
+      - 'TIERS.md'
+      - 'tier-manifest.json'
+      - 'generated/**'
+      - 'scripts/generate-tier-views.py'
+      - '.github/workflows/tier-views.yml'
+  workflow_dispatch:
+
+jobs:
+  tier-views:
+    name: generate-tier-views --check
+    runs-on: [self-hosted, Linux, X64, builds]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 scripts/generate-tier-views.py --check

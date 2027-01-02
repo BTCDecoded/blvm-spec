@@ -251,8 +251,9 @@ def render_consensus_rules(manifest: dict, rules: list[dict]) -> str:
         "3. **HDR-003 (Zero timestamp)**: Redundant on mainnet at `height >= 1` because `HDR-005` (`timestamp > MTP`) implies `timestamp > 1,231,006,505 > 0` (proven in `lean/SpecLock/Chain.lean`).",
         "4. **REORG-001 / ARCHITECTURE.md 11.3**: Fork choice selects the **valid** chain with strictly greater cumulative proof-of-work (cross-referenced from `PROTOCOL.md` 5.3, proven in `lean/SpecLock/Chain.lean`).",
         "5. **SC-022 / PROTOCOL.md 5.4.5 (Script integer width)**: General numeric opcodes enforce a 4-byte maximum (`L_num_default = 4`), while `OP_CHECKLOCKTIMEVERIFY` and `OP_CHECKSEQUENCEVERIFY` allow 5-byte operands (`L_num_locktime = 5`, proven in `lean/SpecLock/ScriptNum.lean`).",
-        "6. **BLK-005 (Assume-valid)**: Script validity is Tier 1; skipping scripts on buried ancestors of an assumed-valid block is an optional Tier 5 sync optimization that falls back to full validation on any hash mismatch.",
-        "7. **UTX-001 / UTX-002 (Provably unspendable outputs)**: Excluding `OP_RETURN` and `>10,000`-byte scripts from the UTXO set is kept in Tier 1 for canonical UTXO-set hash parity.",
+        "6. **BLK-005 (Script validity)**: Every transaction script MUST be valid. Skipping scripts on buried ancestors of an assumed-valid block is a sync optimization, not a validity rule.",
+        "7. **Identity versus validity**: A merkle-root mismatch, CVE-2012-2459 mutation, witness-commitment mismatch, or unexpected witness data rejects the received bytes. The header hash is not marked permanently invalid.",
+        "8. **UTX-001 / UTX-002 (Provably unspendable outputs)**: Excluding `OP_RETURN` and `>10,000`-byte scripts from the UTXO set is kept in Tier 1 for canonical UTXO-set hash parity.",
         "",
     ]
 

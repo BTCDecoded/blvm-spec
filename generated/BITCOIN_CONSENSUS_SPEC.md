@@ -480,7 +480,7 @@ Where $\text{IsPushOpcode}(op) \iff op \in \text{PushOpcode}$, and $\text{PushOp
 - OP_RESERVED: $op = 0x50$
 - OP_1 through OP_16: $0x51 \leq op \leq 0x60$
 
-In tapscript, an opcode is an immediate success when it occurs anywhere in the script, including an unexecuted branch, and it equals $0x50$ or $0x62$, or lies in $0x7e \leq op \leq 0x81$, $0x83 \leq op \leq 0x86$, $0x89 \leq op \leq 0x8a$, $0x8d \leq op \leq 0x8e$, $0x95 \leq op \leq 0x99$, or $0xbb \leq op \leq 0xfe$. $0xcc$ stays in that set until CSFS is active. The block mask does not set `DISCOURAGE_OP_SUCCESS`. In a legacy or witness-v0 script, the fifteen disabled opcodes fail wherever they stand, and so do `OP_VERIF` and `OP_VERNOTIF`. Those fifteen are `OP_CAT` through `OP_RIGHT`, `OP_INVERT` through `OP_XOR`, `OP_2MUL`, `OP_2DIV`, `OP_MUL`, `OP_DIV`, `OP_MOD`, `OP_LSHIFT`, and `OP_RSHIFT`. `OP_RESERVED`, `OP_VER`, `OP_RESERVED1`, `OP_RESERVED2`, and the bytes $0xbb$ through $0xfe$ fail only when they run. `OP_VERIF` and `OP_VERNOTIF` are not in the success set.
+In tapscript, an opcode is an immediate success when it occurs anywhere in the script, including an unexecuted branch, and it equals $0x50$ or $0x62$, or lies in $0x7e \leq op \leq 0x81$, $0x83 \leq op \leq 0x86$, $0x89 \leq op \leq 0x8a$, $0x8d \leq op \leq 0x8e$, $0x95 \leq op \leq 0x99$, or $0xbb \leq op \leq 0xfe$. $0xcc$ stays in that set until CSFS is active. The block mask does not set `DISCOURAGE_OP_SUCCESS`. In a legacy or witness-v0 script, the fifteen disabled opcodes fail wherever they stand, and so do `OP_VERIF` and `OP_VERNOTIF`. Those fifteen are `OP_CAT` through `OP_RIGHT`, `OP_INVERT` through `OP_XOR`, `OP_2MUL`, `OP_2DIV`, `OP_MUL`, `OP_DIV`, `OP_MOD`, `OP_LSHIFT`, and `OP_RSHIFT`. `OP_RESERVED`, `OP_VER`, `OP_RESERVED1`, `OP_RESERVED2`, `OP_RETURN`, $0xba$, and the bytes $0xbb$ through $0xff$ fail only when they run. $0xba$ is `OP_CHECKSIGADD` only in tapscript. `OP_VERIF` and `OP_VERNOTIF` are not in the success set.
 
 **Opcode table** (name, byte, minimum stack, operation word):
 
@@ -519,7 +519,7 @@ In tapscript, an opcode is an immediate success when it occurs anywhere in the s
 | OP_ELSE | 0x67 | 0 | control |
 | OP_ENDIF | 0x68 | 0 | control |
 | OP_VERIFY | 0x69 | 1 | verify |
-| OP_RETURN | 0x6a | 0 | fail |
+| OP_RETURN | 0x6a | 0 | reserved |
 | OP_TOALTSTACK | 0x6b | 1 | altstack |
 | OP_FROMALTSTACK | 0x6c | 0 | altstack |
 | OP_2DROP | 0x6d | 2 | drop |
@@ -584,7 +584,7 @@ In tapscript, an opcode is an immediate success when it occurs anywhere in the s
 | OP_SHA256 | 0xa8 | 1 | sha256 |
 | OP_HASH160 | 0xa9 | 1 | hash160 |
 | OP_HASH256 | 0xaa | 1 | hash256 |
-| OP_CODESEPARATOR | 0xab | 0 | nop |
+| OP_CODESEPARATOR | 0xab | 0 | codesep |
 | OP_CHECKSIG | 0xac | 2 | checksig |
 | OP_CHECKSIGVERIFY | 0xad | 2 | checksig |
 | OP_CHECKMULTISIG | 0xae | 3 | checksig |
@@ -602,8 +602,9 @@ In tapscript, an opcode is an immediate success when it occurs anywhere in the s
 | OP_NOP8 | 0xb7 | 0 | nop |
 | OP_NOP9 | 0xb8 | 0 | nop |
 | OP_NOP10 | 0xb9 | 0 | nop |
-| OP_CHECKSIGADD | 0xba | 3 | sigadd |
+| OP_CHECKSIGADD | 0xba | 3 | sigadd in tapscript; reserved otherwise |
 | OP_CHECKSIGFROMSTACK | 0xcc | 0 | success until CSFS is active |
+| OP_INVALIDOPCODE | 0xff | 0 | reserved |
 
 **P2SH Detection**: $\text{IsP2SH}(spk) = (|spk| = 23) \land (spk[0] = 0xa9) \land (spk[1] = 0x14) \land (spk[22] = 0x87)$
 
