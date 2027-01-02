@@ -176,21 +176,21 @@ Rules governing block body composition and connection.
 ### BLK-012
 - **Tier:** T4 (Proposed Soft Forks and Optional Extensions)
 - **Confidence:** high
-- **Rule:** After BIP54 activation, each non-coinbase transaction MUST have total sigops ≤ 2,500.
+- **Rule:** After BIP54 activation, each non-coinbase transaction MUST have at most 2,500 signature operations summed over all inputs' `scriptSig`, their previous outputs' `scriptPubKey`, and any P2SH `redeemScript` (using BIP16 accurate counting: `CHECKSIG(VERIFY)` = 1, `OP_1`–`OP_16`-preceded `CHECKMULTISIG(VERIFY)` = 1–16, other `CHECKMULTISIG(VERIFY)` = 20; transaction output scripts and witness scripts are not counted).
 - **Specification:** [§5.4.9](PROTOCOL.md#549-bip54-consensus-cleanup) BIP54 per-tx sigops
 - **Implementation:** `bip_validation::check_bip54_sigop_limit` — spec_locked [§5.4.9](PROTOCOL.md#549-bip54-consensus-cleanup)
 
 ### BLK-013
 - **Tier:** T4 (Proposed Soft Forks and Optional Extensions)
 - **Confidence:** high
-- **Rule:** After BIP54 activation, non-coinbase transactions with witness-stripped size exactly 64 bytes MUST be invalid.
+- **Rule:** After BIP54 activation, any transaction (including the coinbase) whose witness-stripped serialized size is exactly 64 bytes MUST be invalid.
 - **Specification:** [§5.4.9](PROTOCOL.md#549-bip54-consensus-cleanup) BIP54 64-byte tx rule
 - **Implementation:** `bip_validation::check_bip54_tx_stripped_size` — spec_locked [§5.4.9](PROTOCOL.md#549-bip54-consensus-cleanup)
 
 ### BLK-014
 - **Tier:** T4 (Proposed Soft Forks and Optional Extensions)
 - **Confidence:** high
-- **Rule:** After BIP54 activation, at difficulty period boundaries block timestamps MUST satisfy timewarp mitigation rules.
+- **Rule:** After BIP54 activation, block timestamps at difficulty period boundaries MUST satisfy both rules: at height `N` with `N mod 2016 = 0`, `T_N >= T_{N-1} - 7,200` (timewarp grace); at height `N` with `N mod 2016 = 2015`, `T_N >= T_{N-2015}` (non-negative period timespan).
 - **Specification:** [§5.4.9](PROTOCOL.md#549-bip54-consensus-cleanup) BIP54TimewarpCheck
 - **Implementation:** `bip_validation::check_bip54_timewarp` — spec_locked [§5.4.9](PROTOCOL.md#549-bip54-consensus-cleanup)
 
@@ -875,7 +875,7 @@ BIP activation rule entries (refer to **[§8 of this register](#8-activation-hei
 ### SF-009
 - **Tier:** T4 (Proposed Soft Forks and Optional Extensions)
 - **Confidence:** high
-- **Rule:** BIP54 version-bits signal MUST use bit 15 with start time 0.
+- **Rule:** BIP54 defines no deployment parameters (no version bit, start time, or timeout). Any node using version-bits signaling for BIP54 testing uses local deployment configuration (e.g., bit 15 with start time 0 as a test placeholder) rather than a BIP54 consensus parameter.
 - **Specification:** [§5.4.9](PROTOCOL.md#549-bip54-consensus-cleanup) **F_Bip54SignalBit**, **F_Bip54StartTimeZero**
 - **Implementation:** `version_bits::bip54_deployment_for_network` — Z3-verified (F_* formulas)
 

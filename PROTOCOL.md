@@ -1985,11 +1985,11 @@ block of a period) is a different rule; see §7.1.
 
 After BIP54 activation, the coinbase transaction must have $\text{lockTime} = height - 1$ and the first input's $\text{sequence} \neq 0xffffffff$.
 
-**BIP54 64-byte tx**: Any non-coinbase transaction whose witness-stripped serialized size equals 64 bytes is invalid (Merkle tree ambiguity).
+**BIP54 64-byte tx**: Any transaction (including the coinbase; no coinbase exemption) whose witness-stripped serialized size equals 64 bytes is invalid (Merkle tree ambiguity).
 
-**CheckBip54TxStrippedSize**: $\mathcal{TX} \rightarrow \{\text{true}, \text{false}\}$ — valid iff not (non-coinbase ∧ $|SerializeNoWitness(tx)| = 64$).
+**CheckBip54TxStrippedSize**: $\mathcal{TX} \rightarrow \{\text{true}, \text{false}\}$ — valid iff $|SerializeNoWitness(tx)| \neq 64$.
 
-**BIP54 per-tx sigop limit**: For each non-coinbase transaction, total sigop count (legacy + P2SH + witness, with accurate legacy counting for OP_CHECKMULTISIG) must be $\leq 2500$.
+**BIP54 per-tx sigop limit**: For each non-coinbase transaction, the sum over all inputs of signature operations in the input `scriptSig`, the previous output's `scriptPubKey`, and any P2SH `redeemScript` (evaluated separately using BIP16 accurate counting: `CHECKSIG(VERIFY)` = 1, `OP_1`–`OP_16`-preceded `CHECKMULTISIG(VERIFY)` = 1–16, other `CHECKMULTISIG(VERIFY)` = 20; excluding the transaction's own output scripts and witness scripts) must be $\leq 2500$.
 
 **CheckBip54SigOpLimit**: per-tx sigop cap when BIP54 active (implementation: `check_bip54_sigop_limit`).
 
@@ -1997,20 +1997,20 @@ After BIP54 activation, the coinbase transaction must have $\text{lockTime} = he
 
 **Activation**: Network-specific (e.g. regtest: 0; mainnet/testnet: configurable or $u64::\text{MAX}$ until set).
 
-**Bip9Deployment for BIP54**: all networks use the same signaling parameters:
-- Signal bit: 15 (out of the 29 available BIP9 version bits)
-- Start time: 0 (immediate; no time-gated start window)
-- Timeout: $2^{64} - 1$ (never expires; always candidate)
+**Bip9Deployment for BIP54 (local test placeholder; not part of BIP54)**: BIP54 specifies no deployment parameters (no version bit, start time, or timeout). The placeholder deployment parameters below are local test defaults only:
+- Signal bit: 15 (placeholder; not assigned by BIP54)
+- Start time: 0 (placeholder)
+- Timeout: $2^{64} - 1$ (placeholder)
 
 **Formula** (**F_Bip54SignalBit**):
-$$result == 15$$
+$result == 15$
 
-The BIP54 version-bits deployment always uses signal bit 15, universally across mainnet, testnet, and regtest. This is a spec constant.
+Local placeholder constant for test deployments; BIP54 itself does not assign a signaling bit.
 
 **Formula** (**F_Bip54StartTimeZero**):
-$$result == 0$$
+$result == 0$
 
-The BIP54 deployment start time is 0 (UNIX epoch), meaning signaling is valid from any timestamp.
+Local placeholder constant for test deployments; BIP54 itself does not assign a start time.
 
 The BIP54 deployment timeout is $2^{64}-1$ (never expires). This value exceeds the Z3 translator's literal range and is stated in prose rather than as a formula.
 
