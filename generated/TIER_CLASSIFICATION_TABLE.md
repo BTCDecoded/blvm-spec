@@ -4,17 +4,17 @@ Generated automatically from `tier-manifest.json` via `scripts/generate-tier-vie
 
 ## Summary Counts
 
-| Tier | Description | Sections (of 110) | Rules (of 172) |
+| Tier | Description | Sections (of 110) | Rules (of 173) |
 |------|-------------|-----------------:|---------------:|
-| **T1** | T1 (Mainnet Consensus) | 59 | 129 |
+| **T1** | T1 (Mainnet Consensus) | 59 | 128 |
 | **T2** | T2 (Alternative-Network Consensus) | 1 | 3 |
 | **T3a** | T3a (P2P Wire Interop) | 7 | 0 |
 | **T3b** | T3b (Relay and Mempool Policy) | 4 | 7 |
 | **T4** | T4 (Proposed Soft Forks and Optional Extensions) | 13 | 9 |
-| **T5** | T5 (Derived Theorems, Proofs, and Implementation Scaffolding) | 26 | 24 |
+| **T5** | T5 (Derived Theorems, Proofs, and Implementation Scaffolding) | 26 | 26 |
 
 Confidence breakdown (sections): high=109, medium=1, low=0.
-Confidence breakdown (rules): high=172, medium=0, low=0.
+Confidence breakdown (rules): high=173, medium=0, low=0.
 
 ## Part 1: Every Numbered Section in `PROTOCOL.md` and `ARCHITECTURE.md` (110 sections)
 
@@ -131,13 +131,13 @@ Confidence breakdown (rules): high=172, medium=0, low=0.
 | `ARCHITECTURE.md` | 14.1 | Summary of Contributions | **T5** | high | Summary of Orange Paper contributions. | Informational conclusion section. |
 | `ARCHITECTURE.md` | 14.2 | Applications | **T5** | high | Applications of the Orange Paper. | Informational conclusion section. |
 
-## Part 2: Every Rule in `CONSENSUS_SPEC.md` (172 rules)
+## Part 2: Every Rule in `CONSENSUS_SPEC.md` (173 rules)
 
 | Rule ID | Tier | Confidence | Evidence | What Would Change It |
 |---------|------|------------|----------|----------------------|
 | `HDR-001` | **T1** | high | block validation rules ValidateBlockHeaderContext has no version floor before BIP34 (height 227,931). | Mainnet historical block < 227,931 with version 0/1 would fail if a floor were added. |
 | `HDR-002` | **T1** | high | BIP90 version minimums (2/3/4 at 227,931/363,725/388,381) enforced in block validation rules ValidateBlockHeaderContext. | Would change only via a mainnet consensus fork. |
-| `HDR-003` | **T1** | high | block validation rules, 4075-4105 has NO standalone timestamp!=0 check; on mainnet height>=1, timestamp > MTP (line 4087) already implies timestamp > 1231006505 > 0. | Josh's decision on whether redundant checks not present in canonical belong in T1 or T5 would resolve medium confidence. |
+| `HDR-003` | **T5** | high | Current mainnet header checks have no standalone timestamp!=0 rule. On mainnet height>=1, timestamp > MTP already implies timestamp > 1231006505 > 0. | A mainnet chain that accepted a zero timestamp at height >= 1 would make a standalone check T1. |
 | `HDR-004` | **T1** | high | block validation rules rejects blocks with nTime > local_time + MAX_FUTURE_BLOCK_TIME (7200s); note current mainnet header validation uses local system clock, not peer-adjusted network_time. | Aligning HDR-004 wording from 'network time' to local wall clock (local_time) would raise confidence to high. |
 | `HDR-005` | **T1** | high | block validation rules rejects block.GetBlockTime() <= pindexPrev->GetMedianTimePast(). | Would change only via a mainnet consensus fork. |
 | `HDR-006` | **T1** | high | proof-of-work rules CheckProofOfWork rejects nBits decoding to zero/negative/overflow target. | Would change only via a mainnet consensus fork. |
@@ -157,6 +157,7 @@ Confidence breakdown (rules): high=172, medium=0, low=0.
 | `BLK-012` | **T4** | high | BIP54 per-tx 2,500 sigop cap is NOT mainnet consensus (relay policy rules is policy-only; BIP54 regtest-only implementation proposal regtest only). | Mainnet soft-fork activation of BIP54 would move BLK-012 to T1. |
 | `BLK-013` | **T4** | high | BIP54 64-byte stripped tx ban is NOT mainnet consensus (network consensus parameters has no BIP54 deployment; BIP54 regtest-only implementation proposal regtest only). | Mainnet soft-fork activation of BIP54 would move BLK-013 to T1. |
 | `BLK-014` | **T4** | high | BIP54 timewarp boundary rule is NOT mainnet consensus (network consensus parameters has no BIP54 deployment; BIP54 regtest-only implementation proposal regtest only). | Mainnet soft-fork activation of BIP54 would move BLK-014 to T1. |
+| `BLK-015` | **T1** | high | Current mainnet IsBlockMutated treats a block with no leading coinbase and any 64-byte stripped transaction as mutated. The block is already invalid. The header is not marked BLOCK_FAILED_VALID. | Would change only if mainnet stopped classifying that already-invalid block as mutated. |
 | `TX-001` | **T1** | high | transaction structural checks rejects empty vin or vout. | Would change only via a mainnet consensus fork. |
 | `TX-002` | **T1** | high | transaction structural checks rejects nValue < 0 or nValue > MAX_MONEY. | Would change only via a mainnet consensus fork. |
 | `TX-003` | **T1** | high | transaction structural checks rejects !valid_money_range(nValueOut). | Would change only via a mainnet consensus fork. |
@@ -179,8 +180,8 @@ Confidence breakdown (rules): high=172, medium=0, low=0.
 | `CB-002` | **T1** | high | transaction structural checks rejects coinbase scriptSig.size() < 2 // > 100. | Would change only via a mainnet consensus fork. |
 | `CB-003` | **T1** | high | block validation rules checks coinbase scriptSig begins with CScript() << nHeight after BIP34. | Would change only via a mainnet consensus fork. |
 | `CB-004` | **T1** | high | Before mainnet height 227,931, DeploymentActiveAfter(DEPLOYMENT_HEIGHTINCB) is false so BIP34 check does not run (block validation rules). | Historical mainnet blocks < 227,931 lack height prefix. |
-| `CB-005` | **T1** | high | block validation rules enforces BIP30 with mainnet exemptions at 91,842 and 91,880 and re-enables at 1,983,702. | Would change only if BIP54 activated before height 1,983,702. |
-| `CB-006` | **T1** | high | block validation rules rejects any non-exempt duplicate unspent txid. | Duplicate restatement of CB-005; both are T1. |
+| `CB-005` | **T1** | high | BIP30 is enforced at every height except mainnet blocks 91,842 and 91,880. A lookup skip between BIP34 and 1,983,702 is implementation provenance and does not change accepted blocks. | Would change only if BIP54 activated before height 1,983,702. |
+| `CB-006` | **T5** | high | Formula-witness restatement (F_BIP30DuplicateRejected) of CB-005; CB-005 already carries the Tier 1 mainnet rule. | Would be T1 only if CB-005 were removed. |
 | `CB-007` | **T4** | high | BIP54 coinbase nLockTime = height - 1 and sequence != 0xFFFFFFFF is NOT mainnet consensus (BIP54 regtest-only implementation proposal regtest only). | Mainnet soft-fork activation of BIP54 would move CB-007 to T1. |
 | `CB-008` | **T1** | high | transaction input checks CheckTxInputs rejects spending coinbase before COINBASE_MATURITY (100) confirmations. | Would change only via a mainnet consensus fork. |
 | `CB-009` | **T1** | high | SegWit coinbase witness commitment is T1, but block validation rules ValidateBlockWitnessCommitment checks the commitment whenever present at height >= 481,824 even when zero txs carry witness data. | Updating CB-009 to match canonical ValidateBlockWitnessCommitment on zero-witness blocks with a commitment output would raise confidence to high. |

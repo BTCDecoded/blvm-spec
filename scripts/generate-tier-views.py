@@ -12,7 +12,7 @@ Generated views (under generated/):
   - BITCOIN_CONSENSUS_RULES.md     (T1 Mainnet Consensus rule register)
   - BITCOIN_CONSENSUS_SPEC.md      (T1 Mathematical Spec from PROTOCOL.md + ARCHITECTURE.md 11.3)
   - BITCOIN_INTEROP.md             (T3a P2P Wire Interop + T3b Relay Policy)
-  - TIER_CLASSIFICATION_TABLE.md   (All 94 sections + all 172 rules + Josh decisions)
+  - TIER_CLASSIFICATION_TABLE.md   (All numbered sections + every register rule + Josh decisions)
 
 Usage:
   python3 scripts/generate-tier-views.py --tag-register --generate
@@ -236,24 +236,27 @@ def render_consensus_rules(manifest: dict, rules: list[dict]) -> str:
         "| Rule / BIP | Mainnet Activation | Notes |",
         "|------------|--------------------|-------|",
         "| P2SH (BIP16) | Baseline script mask | Active on every block except exception block 170,060 (`00000000000002dc756eebf4f49723ed8d30cc28a5f108eb94b1ba88ac4f9c22`) |",
-        "| BIP30 duplicate txid | Every height | Exempt only at blocks 91,842 (`00000000000a4d0a398161ffc163c503763b1f4360639393e0e4c8e300e0caec`) and 91,880 (`00000000000743f190a18c5577a3c2d2a1f610ae9601ac046a38084ccb7cd721`); lookup may be skipped between BIP34 activation and height 1,983,702 on the known chain |",
+        "| BIP30 duplicate txid | Every height | Exempt only at blocks 91,842 (`00000000000a4d0a398161ffc163c503763b1f4360639393e0e4c8e300e0caec`) and 91,880 (`00000000000743f190a18c5577a3c2d2a1f610ae9601ac046a38084ccb7cd721`). A lookup skip between BIP34 activation and height 1,983,702 is implementation provenance and does not change accepted blocks |",
         "| BIP34 height in coinbase | 227,931 | Also raises minimum header version to 2 (BIP90) |",
-        "| BIP66 strict DER | 363,725 | Adds `SCRIPT_VERIFY_DERSIG`; raises minimum header version to 3 (BIP90) |",
-        "| BIP65 CLTV | 388,381 | Adds `SCRIPT_VERIFY_CHECKLOCKTIMEVERIFY`; raises minimum header version to 4 (BIP90) |",
-        "| BIP68 / BIP112 / BIP113 | 419,328 | Adds `SCRIPT_VERIFY_CHECKSEQUENCEVERIFY`, sequence locks, and MTP cutoff for tx finality |",
-        "| BIP141 / BIP143 / BIP147 (SegWit) | 481,824 | Adds `SCRIPT_VERIFY_NULLDUMMY` and enforces witness commitment / block weight rules; `SCRIPT_VERIFY_WITNESS` is in baseline mask |",
+        "| BIP66 strict DER | 363,725 | Enforces strict DER signature encoding; raises minimum header version to 3 (BIP90) |",
+        "| BIP65 CLTV | 388,381 | Enforces OP_CHECKLOCKTIMEVERIFY; raises minimum header version to 4 (BIP90) |",
+        "| BIP68 / BIP112 / BIP113 | 419,328 | Enforces OP_CHECKSEQUENCEVERIFY, relative sequence locks, and MTP cutoff for tx finality |",
+        "| BIP141 / BIP143 / BIP147 (SegWit) | 481,824 | Enforces empty OP_CHECKMULTISIG dummy element (BIP147), witness commitment, and block weight rules; witness program evaluation is in baseline |",
         "| BIP341 / BIP342 (Taproot) | Baseline script mask | Active on every block except exception block 692,261 (`0000000000000000000f14c35b2d841e986ab5441de8c585d5ffe55ea1e395ad`); historical activation height 709,632 |",
+        "",
+        "## Identity vs Validity",
+        "",
+        "A merkle-root mismatch (`BLK-009`), CVE-2012-2459 duplicate-hash mutation (`BLK-010`), missing or mismatched witness commitment (`BLK-011`, `CB-009`, `SEG-005`), unexpected witness data (`CB-009`), or a 64-byte witness-stripped transaction in a block with no leading coinbase (`BLK-015`) is an **identity failure**: the received bytes are not the block named by the header. Reject the received bytes and do **not** permanently mark the header hash invalid. All other consensus block failures reject the block and may mark the header hash permanently invalid, except `HDR-004` (timestamp > local wall-clock + 7,200 s), which is temporary relative to local time.",
         "",
         "## Key Consensus Edge Cases Confirmed on This Branch",
         "",
         "1. **CB-009 (Witness commitment without witness data)**: Whenever SegWit is active and a coinbase witness commitment output exists, the 32-byte coinbase witness reserved value and commitment digest MUST be validated even if zero transactions carry witness data (`PROTOCOL.md` 11.1.5 `F_WitnessCommitmentShape`, proven in `lean/SpecLock/Witness.lean`).",
         "2. **HDR-004 (Future block timestamp)**: Future drift (+7,200 seconds) is checked against the node's local wall-clock time (`local_time`), not peer-adjusted time.",
-        "3. **HDR-003 (Zero timestamp)**: Redundant on mainnet at `height >= 1` because `HDR-005` (`timestamp > MTP`) implies `timestamp > 1,231,006,505 > 0` (proven in `lean/SpecLock/Chain.lean`).",
+        "3. **HDR-003 (Zero timestamp)**: Tier 5. Redundant on mainnet at `height >= 1` because `HDR-005` (`timestamp > MTP`) implies `timestamp > 1,231,006,505 > 0` (proven in `lean/SpecLock/Chain.lean`).",
         "4. **REORG-001 / ARCHITECTURE.md 11.3**: Fork choice selects the **valid** chain with strictly greater cumulative proof-of-work (cross-referenced from `PROTOCOL.md` 5.3, proven in `lean/SpecLock/Chain.lean`).",
         "5. **SC-022 / PROTOCOL.md 5.4.5 (Script integer width)**: General numeric opcodes enforce a 4-byte maximum (`L_num_default = 4`), while `OP_CHECKLOCKTIMEVERIFY` and `OP_CHECKSEQUENCEVERIFY` allow 5-byte operands (`L_num_locktime = 5`, proven in `lean/SpecLock/ScriptNum.lean`).",
         "6. **BLK-005 (Script validity)**: Every transaction script MUST be valid. Skipping scripts on buried ancestors of an assumed-valid block is a sync optimization, not a validity rule.",
-        "7. **Identity versus validity**: A merkle-root mismatch, CVE-2012-2459 mutation, witness-commitment mismatch, or unexpected witness data rejects the received bytes. The header hash is not marked permanently invalid.",
-        "8. **UTX-001 / UTX-002 (Provably unspendable outputs)**: Excluding `OP_RETURN` and `>10,000`-byte scripts from the UTXO set is kept in Tier 1 for canonical UTXO-set hash parity.",
+        "7. **UTX-001 / UTX-002 (Provably unspendable outputs)**: Excluding `OP_RETURN` and `>10,000`-byte scripts from the UTXO set is kept in Tier 1 for canonical UTXO-set hash parity.",
         "",
     ]
 
@@ -476,7 +479,7 @@ def render_classification_table(
     lines.extend(
         [
             "",
-            "## Part 2: Every Rule in `CONSENSUS_SPEC.md` (172 rules)",
+            f"## Part 2: Every Rule in `CONSENSUS_SPEC.md` ({total_rules} rules)",
             "",
             "| Rule ID | Tier | Confidence | Evidence | What Would Change It |",
             "|---------|------|------------|----------|----------------------|",

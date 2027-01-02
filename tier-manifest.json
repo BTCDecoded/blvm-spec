@@ -724,11 +724,10 @@
       "would_change_if": "Would change only via a mainnet consensus fork."
     },
     "HDR-003": {
-      "tier": "T1",
+      "tier": "T5",
       "confidence": "high",
-      "evidence": "block validation rules, 4075-4105 has NO standalone timestamp!=0 check; on mainnet height>=1, timestamp > MTP (line 4087) already implies timestamp > 1231006505 > 0.",
-      "would_change_if": "Josh's decision on whether redundant checks not present in canonical belong in T1 or T5 would resolve medium confidence.",
-      "notes": "Resolved by Josh: kept in T1 with explicit note that it is redundant on mainnet height >= 1 via MTP > 0 and canonical has no standalone zero-timestamp check."
+      "evidence": "Current mainnet header checks have no standalone timestamp!=0 rule. On mainnet height>=1, timestamp > MTP already implies timestamp > 1231006505 > 0.",
+      "would_change_if": "A mainnet chain that accepted a zero timestamp at height >= 1 would make a standalone check T1."
     },
     "HDR-004": {
       "tier": "T1",
@@ -844,6 +843,12 @@
       "confidence": "high",
       "evidence": "BIP54 timewarp boundary rule is NOT mainnet consensus (network consensus parameters has no BIP54 deployment; BIP54 regtest-only implementation proposal regtest only).",
       "would_change_if": "Mainnet soft-fork activation of BIP54 would move BLK-014 to T1."
+    },
+    "BLK-015": {
+      "tier": "T1",
+      "confidence": "high",
+      "evidence": "Current mainnet IsBlockMutated treats a block with no leading coinbase and any 64-byte stripped transaction as mutated. The block is already invalid. The header is not marked BLOCK_FAILED_VALID.",
+      "would_change_if": "Would change only if mainnet stopped classifying that already-invalid block as mutated."
     },
     "TX-001": {
       "tier": "T1",
@@ -980,14 +985,14 @@
     "CB-005": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "block validation rules enforces BIP30 with mainnet exemptions at 91,842 and 91,880 and re-enables at 1,983,702.",
+      "evidence": "BIP30 is enforced at every height except mainnet blocks 91,842 and 91,880. A lookup skip between BIP34 and 1,983,702 is implementation provenance and does not change accepted blocks.",
       "would_change_if": "Would change only if BIP54 activated before height 1,983,702."
     },
     "CB-006": {
-      "tier": "T1",
+      "tier": "T5",
       "confidence": "high",
-      "evidence": "block validation rules rejects any non-exempt duplicate unspent txid.",
-      "would_change_if": "Duplicate restatement of CB-005; both are T1."
+      "evidence": "Formula-witness restatement (F_BIP30DuplicateRejected) of CB-005; CB-005 already carries the Tier 1 mainnet rule.",
+      "would_change_if": "Would be T1 only if CB-005 were removed."
     },
     "CB-007": {
       "tier": "T4",
