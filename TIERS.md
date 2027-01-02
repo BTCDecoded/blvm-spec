@@ -16,7 +16,7 @@ Instead, this branch keeps `PROTOCOL.md` and `ARCHITECTURE.md` intact (zero renu
 - `generated/BITCOIN_CONSENSUS_RULES.md`: Tier 1 mainnet consensus rule register (BLVM/Z3 lines removed, active mainnet activation table included, implementation-neutral wording throughout).
 - `generated/BITCOIN_CONSENSUS_SPEC.md`: Tier 1 mathematical specification extracted from `PROTOCOL.md` plus `ARCHITECTURE.md` section 11.3, preserving original section numbers with a section mapping table.
 - `generated/BITCOIN_INTEROP.md`: Tier 3a P2P wire interoperability and Tier 3b relay/mempool policy, clearly marked non-consensus.
-- `generated/TIER_CLASSIFICATION_TABLE.md`: Full audit table covering all 103 numbered sections and all 172 rules.
+- `generated/TIER_CLASSIFICATION_TABLE.md`: Full audit table covering all 110 numbered sections and all 172 rules.
 
 ## 2. Tier Definitions and Observable Assignment Tests
 
@@ -49,6 +49,7 @@ The audit verified every rule against mainnet behavior, BIPs, and the existing v
     - `UTX-001` and `UTX-002` (excluding provably unspendable `OP_RETURN` and `>10,000`-byte outputs from the UTXO set) remain in **T1** for canonical UTXO-set parity.
     - Non-connect/debug helpers (`SC-010`, `SC-015`, `SC-016`, `SEG-004`, `UTX-003`, `UTX-005`), non-gating historical constant `SF-007` (709,632), undo-log mechanics (`11.3.1`, `REORG-003`, `UTX-004`), assume-valid skipping (optional part of `BLK-005`), and mining interfaces (`12.2`, `12.4`) are confirmed in **T5**.
     - `PROTOCOL.md` 2.2.1 labels mainnet parameters as **T1** and non-mainnet parameters as **T2**.
+12. **2027-01-01 spec-review pass:** `BLK-005` no longer carries assume-valid in the Tier 1 rule text. Identity failures reject bytes and do not permanently mark the header. `PROTOCOL.md` 11.6 through 11.6.6 are **T4**. BIP54 register text follows the BIP, including no invented mainnet deployment.
 
 ## 4. Short Note for Seth (Bitcoin Echo, `bitcoinecho.org`)
 

@@ -1,8 +1,8 @@
 {
-  "version": "0.0.0-dev+3ddbad1",
-  "git_describe": "3ddbad1",
-  "sha": "3ddbad1e35d42ba45f75c7ba80ea11dd2d672e80",
-  "ref": "docs/unstated-script-rules",
-  "content_sha256": "5bf278318a8c84f1fc30f27feb01ec5795671ef93b3336ebf43245c1d501e192",
-  "generated_at": "2026-12-31T13:43:39.215Z"
+  "version": "0.0.0-dev+727cc1c",
+  "git_describe": "727cc1c",
+  "sha": "727cc1c64dd9d3f7843337dbf7a74e4874fa0aea",
+  "ref": "docs/unstated-script-rules-from-50",
+  "content_sha256": "4651188258b3ed787be8bf9f12a42c3a97df47bc3137187ba11eb02b34f30db2",
+  "generated_at": "2027-01-02T11:31:47.169Z"
 }
