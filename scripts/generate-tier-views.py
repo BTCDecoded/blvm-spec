@@ -255,7 +255,7 @@ def render_consensus_rules(manifest: dict, rules: list[dict]) -> str:
         "3. **HDR-003 (Zero timestamp)**: Tier 5. Redundant on mainnet at `height >= 1` because `HDR-005` (`timestamp > MTP`) implies `timestamp > 1,231,006,505 > 0` (proven in `lean/SpecLock/Chain.lean`).",
         "4. **REORG-001 / ARCHITECTURE.md 11.3**: Fork choice selects the **valid** chain with strictly greater cumulative proof-of-work (cross-referenced from `PROTOCOL.md` 5.3, proven in `lean/SpecLock/Chain.lean`).",
         "5. **SC-022 / PROTOCOL.md 5.4.5 (Script integer width)**: General numeric opcodes enforce a 4-byte maximum (`L_num_default = 4`), while `OP_CHECKLOCKTIMEVERIFY` and `OP_CHECKSEQUENCEVERIFY` allow 5-byte operands (`L_num_locktime = 5`, proven in `lean/SpecLock/ScriptNum.lean`).",
-        "6. **BLK-005 (Script validity)**: Every transaction script MUST be valid. Skipping scripts on buried ancestors of an assumed-valid block is a sync optimization, not a validity rule.",
+        "6. **BLK-005 (Script validity)**: Every transaction script MUST be valid. An assume-valid script skip is a local sync optimization, not part of this rule.",
         "7. **UTX-001 / UTX-002 (Provably unspendable outputs)**: Excluding `OP_RETURN` and `>10,000`-byte scripts from the UTXO set is kept in Tier 1 for canonical UTXO-set hash parity.",
         "",
     ]
