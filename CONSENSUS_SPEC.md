@@ -27,6 +27,10 @@ Use **UNIMPLEMENTED** only when no crate enforces the rule yet. Use **UNSPECIFIE
 
 **Category prefixes:** `HDR` header · `BLK` block · `TX` transaction · `CB` coinbase · `SC` script · `UTX` UTXO · `CTX` contextual · `SF` soft fork · `CONST` constants · `ECO` economic · `POW` proof of work · `SEG` SegWit · `TAP` Taproot · `REORG` reorganization · `SEC` security · `ENG` engineering · `MEM` mempool relay policy
 
+### Identity vs Validity
+
+A merkle-root mismatch (`BLK-009`), CVE-2012-2459 duplicate-hash mutation (`BLK-010`), missing or mismatched witness commitment (`BLK-011`, `CB-009`, `SEG-005`), unexpected witness data (`CB-009`), or a 64-byte witness-stripped transaction in a block with no leading coinbase (`BLK-015`) is an **identity failure**: the received bytes are not the block named by the header. A node MUST reject the received bytes and MUST NOT permanently mark the header hash invalid. All other consensus block failures reject the block and MAY permanently mark the header hash invalid, except `HDR-004` (timestamp > local wall-clock + 7,200 s), which is temporary relative to local time.
+
 ---
 
 ## 1. Header Validation
@@ -48,9 +52,9 @@ Rules H01–H08 from Orange Paper [§5.3.1](PROTOCOL.md#531-header-validation).
 - **Implementation:** `bip_validation::check_bip90` — Z3-verified (spec_locked)
 
 ### HDR-003
-- **Tier:** T1 (Mainnet Consensus)
+- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
 - **Confidence:** high
-- **Rule:** A block header timestamp MUST NOT be zero. (Note: redundant on mainnet at height >= 1 because HDR-005 implies timestamp > MTP >= 1,231,006,505 > 0.)
+- **Rule:** A block header timestamp of zero is redundant on mainnet. At height ≥ 1, HDR-005 already requires timestamp > MTP ≥ 1,231,006,505 > 0. Current mainnet nodes reject a zero timestamp through that median-time rule. A standalone zero-timestamp check is not a separate mainnet validity rule.
 - **Specification:** [§5.3.1](PROTOCOL.md#531-header-validation) H03. Unconditional; enforced even without `TimeContext` (§5.3.1 Notes).
 - **Implementation:** `block::header::validate_block_header` — Z3-verified (spec_locked)
 
@@ -113,14 +117,14 @@ Rules governing block body composition and connection.
 ### BLK-003
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Every transaction in a block MUST pass CheckTransaction before the block is accepted.
+- **Rule:** Every transaction in a valid block MUST satisfy the transaction rules TX-001 through TX-009.
 - **Specification:** [§5.3](PROTOCOL.md#53-block-validation) ConnectBlock
 - **Implementation:** `block::connect::connect_block_inner` → `transaction::check_transaction` — Z3-verified (spec_locked)
 
 ### BLK-004
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Every transaction in a block MUST pass CheckTxInputs against the evolving UTXO set at the connecting height. A transaction MUST NOT spend an output created by a later transaction in the same block.
+- **Rule:** Every transaction input in a block MUST spend an existing unspent output in the evolving UTXO set at the connecting height, satisfy maturity and value bounds, and MUST NOT spend an output created by a later transaction in the same block.
 - **Specification:** [§5.3](PROTOCOL.md#53-block-validation) ConnectBlock
 - **Implementation:** `block::connect::connect_block_inner` → `transaction::check_tx_inputs` — Z3-verified (spec_locked)
 
@@ -155,21 +159,21 @@ Rules governing block body composition and connection.
 ### BLK-009
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** The block transaction merkle root MUST match ComputeMerkleRoot over transaction txids. A mismatch rejects the received bytes. The header hash MUST NOT be marked permanently invalid.
+- **Rule:** The block header merkle root MUST equal the binary double-SHA256 merkle root over the block's transaction txids (identity failure — see Identity vs Validity).
 - **Specification:** [§8.4.1](PROTOCOL.md#841-computemerkleroot) ComputeMerkleRoot, **Theorem 8.5**
 - **Implementation:** `block::compute_block_tx_ids_spec`, `mining::calculate_merkle_root` — Z3-verified (Tier 1 for tx-id spec)
 
 ### BLK-010
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** The merkle tree MUST reject blocks where identical adjacent hashes appear at any level (CVE-2012-2459). That rejection is of the received bytes. The header hash MUST NOT be marked permanently invalid.
+- **Rule:** A block whose transaction merkle tree contains identical adjacent hashes at any level (CVE-2012-2459) MUST be rejected as an identity failure (see Identity vs Validity).
 - **Specification:** [§8.4.1](PROTOCOL.md#841-computemerkleroot) ComputeMerkleRoot, **Theorem 8.6**, **Corollary 8.1**
 - **Implementation:** `mining::calculate_merkle_root` — Z3-verified (spec_locked)
 
 ### BLK-011
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** SegWit blocks MUST validate witness commitment and weight limits when SegWit rules apply.
+- **Rule:** When SegWit rules apply, a block MUST satisfy the weight limit in BLK-007 and carry a valid witness commitment when required; a missing or mismatched witness commitment is an identity failure (see Identity vs Validity).
 - **Specification:** [§11.1.7](PROTOCOL.md#1117-block-validation) ValidateSegWitBlock
 - **Implementation:** `segwit::validate_segwit_block`, `segwit::validate_witness_commitment` — Z3-verified (spec_locked)
 
@@ -193,6 +197,13 @@ Rules governing block body composition and connection.
 - **Rule:** After BIP54 activation, if height N modulo 2016 is 0, the timestamp MUST be at least the timestamp of block N−1 minus 7,200 seconds. If height N modulo 2016 is 2015, the timestamp MUST be at least the timestamp of block N−2015.
 - **Specification:** [§5.4.9](PROTOCOL.md#549-bip54-consensus-cleanup) BIP54TimewarpCheck
 - **Implementation:** `bip_validation::check_bip54_timewarp` — spec_locked [§5.4.9](PROTOCOL.md#549-bip54-consensus-cleanup)
+
+### BLK-015
+- **Tier:** T1 (Mainnet Consensus)
+- **Confidence:** high
+- **Rule:** A block whose first transaction is not a coinbase and that contains any 64-byte witness-stripped transaction MUST be treated as an identity failure (see Identity vs Validity): because a 64-byte transaction matches the length of a concatenated pair of 32-byte merkle inner nodes, a peer can construct a mutated non-coinbase block sharing a valid block's merkle root, so rejecting it as identity prevents poisoning the valid block's header hash.
+- **Specification:** [§8.4.1](PROTOCOL.md#841-computemerkleroot) ComputeMerkleRoot, CVE-2012-2459 mutation class
+- **Implementation:** `block::connect::connect_block_inner`
 
 ---
 
@@ -238,7 +249,7 @@ Structural and local validation rules for transactions.
 ### TX-006
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** CheckTransaction MUST NOT impose a maximum input or output count. The per-transaction consensus bound is stripped size × 4 ≤ W_max (TX-007).
+- **Rule:** Consensus MUST NOT impose a fixed maximum input or output count per transaction; the effective bound is the transaction weight limit (stripped size × 4 ≤ W_max, TX-007).
 - **Specification:** [§5.1](PROTOCOL.md#51-transaction-validation) CheckTransaction (no $M_{max\_inputs}$ / $M_{max\_outputs}$)
 - **Implementation:** `transaction::check_transaction` — Z3-verified (spec_locked)
 
@@ -266,7 +277,7 @@ Structural and local validation rules for transactions.
 ### TX-010
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Coinbase transactions MUST return fee zero from CheckTxInputs.
+- **Rule:** A coinbase transaction contributes no fee. The coinbase claim is bounded by BLK-006.
 - **Specification:** [§5.1](PROTOCOL.md#51-transaction-validation) CheckTxInputs
 - **Implementation:** `transaction::check_tx_inputs` — Z3-verified (spec_locked)
 
@@ -363,14 +374,14 @@ Rules specific to coinbase transaction structure and validation.
 ### CB-005
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** A transaction id that already has an unspent output is invalid at every height, except the two mainnet blocks in Table 3. The check does not turn off. After the known height-in-coinbase block the lookup may be skipped until height 1,983,702.
+- **Rule:** A transaction id that already has an unspent output is invalid at every height, except the two mainnet blocks in Table 3. The check does not turn off.
 - **Specification:** [§5.4.1](PROTOCOL.md#541-bip30-duplicate-transaction-ids) BIP30Check, **Theorem 5.4.1**
 - **Implementation:** `bip_validation::check_bip30` — Z3-verified (spec_locked)
 
 ### CB-006
-- **Tier:** T1 (Mainnet Consensus)
+- **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
 - **Confidence:** high
-- **Rule:** A duplicate transaction id that is not one of those two blocks MUST be rejected. The check does not turn off. After the known height-in-coinbase block the lookup may be skipped until height 1,983,702.
+- **Rule:** A duplicate transaction id that is not one of those two blocks MUST be rejected. The check does not turn off.
 - **Specification:** [§5.4.1](PROTOCOL.md#541-bip30-duplicate-transaction-ids) **F_BIP30DuplicateRejected**
 - **Implementation:** `bip_validation::check_bip30` — Z3-verified (F_BIP30DuplicateRejected)
 
@@ -391,7 +402,7 @@ Rules specific to coinbase transaction structure and validation.
 ### CB-009
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** When SegWit is active, if the coinbase contains a witness commitment output it MUST have a valid 32-byte coinbase witness reserved value and matching witness commitment hash (even if zero transactions carry witness data); if no commitment output is present, no input MAY carry any witness item (including one empty item). A commitment or unexpected-witness failure rejects the received bytes. The header hash MUST NOT be marked permanently invalid.
+- **Rule:** When SegWit is active, if the coinbase contains a witness commitment output it MUST have a valid 32-byte coinbase witness reserved value and matching witness commitment hash (even if zero transactions carry witness data); if no commitment output is present, no input MAY carry any witness item (including one empty item). A commitment or unexpected-witness failure is an identity failure (see Identity vs Validity).
 - **Specification:** [§11.1.5](PROTOCOL.md#1115-witness-commitment-validation) ValidateWitnessCommitment
 - **Implementation:** `segwit::validate_witness_commitment` — Z3-verified (spec_locked)
 
@@ -439,14 +450,14 @@ Script execution, flags, and signature-operation counting.
 ### SC-005
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** When SCRIPT_VERIFY_P2SH is active and scriptPubKey is P2SH, scriptSig MUST pass push-only validation before execution.
+- **Rule:** When P2SH is active and the scriptPubKey is pay-to-script-hash, the scriptSig MUST be push-only before execution.
 - **Specification:** [§5.2](PROTOCOL.md#52-script-execution) VerifyScript, [§5.2.1](PROTOCOL.md#521-p2sh-push-only-validation) P2SHPushOnlyCheck, **Theorem 5.2.1**
 - **Implementation:** `script::verify_script`, `script::p2sh_push_only_check` — Z3-verified (spec_locked)
 
 ### SC-006
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** P2SH scriptPubKey MUST be exactly 23 bytes: OP_HASH160 PUSH20 … OP_EQUAL.
+- **Rule:** A scriptPubKey is pay-to-script-hash when it is exactly 23 bytes: OP_HASH160, a 20-byte push, and OP_EQUAL. A spend of that output MUST then satisfy the P2SH rules.
 - **Specification:** [§5.2.1](PROTOCOL.md#521-p2sh-push-only-validation) IsP2SH
 - **Implementation:** `sigop::is_pay_to_script_hash` — Z3-verified (spec_locked)
 
@@ -481,7 +492,7 @@ Script execution, flags, and signature-operation counting.
 ### SC-011
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** When SCRIPT_VERIFY_NULLDUMMY is set, the extra stack element under the OP_CHECKMULTISIG or OP_CHECKMULTISIGVERIFY signatures MUST be zero-length. The opcode is the same check. OP_0 pushes that element. A one-byte 0x00 MUST fail. The check runs in the script being executed. `n` is the top stack item and `m` is under the `n` public keys.
+- **Rule:** After BIP147 activation, the extra stack element under the OP_CHECKMULTISIG or OP_CHECKMULTISIGVERIFY signatures MUST be zero-length. The opcode is the same check. OP_0 pushes that element. A one-byte 0x00 MUST fail. The check runs in the script being executed. `n` is the top stack item and `m` is under the `n` public keys.
 - **Specification:** [§5.4.5](PROTOCOL.md#545-bip147-nulldummy-enforcement) **Theorem 5.4.5**, **Theorem 5.4.5.1**
 - **Implementation:** `script::execute_opcode_with_context_full` — Z3 consensus-set `checkmultisig_stack`. `bip_validation::check_bip147` inspects a bare scriptPubKey and is not the connect path.
 
@@ -523,7 +534,7 @@ Script execution, flags, and signature-operation counting.
 ### SC-017
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** The block script mask MUST start as `P2SH | WITNESS | TAPROOT` for every transaction in the block. A script-flag exception hash replaces that mask. An exception may replace it with a smaller set. `DERSIG`, `CHECKLOCKTIMEVERIFY`, `CHECKSEQUENCEVERIFY`, and `NULLDUMMY` are then OR'd at their activation heights. `SCRIPT_VERIFY_WITNESS` MUST NOT depend on a non-empty witness or on `IsSegWitTransaction`.
+- **Rule:** Every transaction in a block MUST be checked with P2SH, witness, and Taproot rules, except on a script-flag exception block. Strict DER, CHECKLOCKTIMEVERIFY, CHECKSEQUENCEVERIFY, and NULLDUMMY apply from their activation heights. Witness rules MUST apply even when no input carries witness data.
 - **Specification:** [§5.2.5](PROTOCOL.md#525-script-verification-flags) block script mask, [§5.2.6](PROTOCOL.md#526-script-flag-exceptions) ScriptFlagExceptions
 - **Implementation:** `block::script_cache::get_block_script_verify_flags_core` — the connect mask. `get_block_script_flags` is not the connect path.
 
@@ -558,14 +569,14 @@ Script execution, flags, and signature-operation counting.
 ### SC-022
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Script integer decoding (CScriptNum) MUST treat empty bytes as zero (including OP_CHECKMULTISIG m and n), enforce a 4-byte maximum for general numeric script opcodes ($L_{\text{num\_default}} = 4$), and allow up to 5-byte operands for OP_CHECKLOCKTIMEVERIFY and OP_CHECKSEQUENCEVERIFY ($L_{\text{num\_locktime}} = 5$).
+- **Rule:** A numeric opcode MUST interpret its stack byte string as a script number. Empty bytes decode as zero, including OP_CHECKMULTISIG `m` and `n`. General numeric opcodes MUST reject an operand longer than 4 bytes ($L_{\text{num\_default}} = 4$). OP_CHECKLOCKTIMEVERIFY and OP_CHECKSEQUENCEVERIFY MAY take operands up to 5 bytes ($L_{\text{num\_locktime}} = 5$).
 - **Specification:** [§5.4.5.1](PROTOCOL.md#545-bip147-nulldummy-enforcement) **Theorem 5.4.5.1**, DecodeCScriptNum
 - **Implementation:** `script::script_num_decode` — Z3-verified (spec_locked)
 
 ### SC-023
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** When SCRIPT_VERIFY_P2SH is set and the scriptPubKey is the 23-byte HASH160 pattern, a true hash match MUST be followed by EvalScript of the last scriptSig push. OP_RESERVED in that redeem fails only when it runs. A branch not taken does not fail. The redeem runs after scriptPubKey and before the witness.
+- **Rule:** When P2SH is active and the scriptPubKey is the 23-byte HASH160 pattern, a true hash match MUST be followed by evaluation of the last scriptSig push. OP_RESERVED in that redeem fails only when it runs. A branch not taken does not fail. The redeem runs after scriptPubKey and before the witness.
 - **Specification:** [§5.2](PROTOCOL.md#52-script-execution) VerifyScript step 4
 - **Implementation:** `script::verify_script` (`apply_p2sh_redeem`)
 
@@ -724,7 +735,7 @@ Height-dependent, time-dependent, and sequence-lock rules.
 ### CTX-013
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** A relative-lock input whose prevout is missing MUST fail before that transaction's outputs are recorded.
+- **Rule:** A relative-lock input whose prevout is missing MUST fail.
 - **Specification:** [§5.5](PROTOCOL.md#55-sequence-locks-bip68) CalculateSequenceLocks
 - **Implementation:** `block::connect::enforce_relative_locks`
 
@@ -745,7 +756,7 @@ Height-dependent, time-dependent, and sequence-lock rules.
 
 ## 8. Activation Height Tables
 
-Canonical activation and deactivation heights for this register (**not** Orange Paper [§8 Security Properties](PROTOCOL.md#8-security-properties)). Source: `blvm-primitives` constants (`BIP*_ACTIVATION_*`), `blvm-consensus::activation::ForkActivationTable`, Orange Paper [§5.4](PROTOCOL.md#54-bip-validation-rules) and [§5.2.5](PROTOCOL.md#525-script-verification-flags). Heights are **inclusive** (rule active when `height >= activation`). The duplicate-transaction check is active at every height and does not turn off. After the known height-in-coinbase block the lookup may be skipped until height 1,983,702.
+Canonical activation and deactivation heights for this register (**not** Orange Paper [§8 Security Properties](PROTOCOL.md#8-security-properties)). Source: `blvm-primitives` constants (`BIP*_ACTIVATION_*`), `blvm-consensus::activation::ForkActivationTable`, Orange Paper [§5.4](PROTOCOL.md#54-bip-validation-rules) and [§5.2.5](PROTOCOL.md#525-script-verification-flags). Heights are **inclusive** (rule active when `height >= activation`). The duplicate-transaction check is active at every height and does not turn off.
 
 ### Table 1 — Soft fork activation heights
 
@@ -791,11 +802,13 @@ The duplicate-transaction check is active on every network at every height. It d
 | 91,842 | `00000000000a4d0a398161ffc163c503763b1f4360639393e0e4c8e300e0caec` |
 | 91,880 | `00000000000743f190a18c5577a3c2d2a1f610ae9601ac046a38084ccb7cd721` |
 
-On a chain whose block at the height-in-coinbase activation is the known one, the lookup may be skipped after that block until height 1,983,702. From that height the lookup is mandatory again. Testnet, regtest, and signet have no exempt blocks. Regtest and signet never skip the lookup.
+On a chain whose block at the height-in-coinbase activation is the known one, a current mainnet implementation may skip the unspent-output lookup after that block until height 1,983,702. That skip is an implementation choice. It does not change which blocks mainnet accepts, because BIP34 makes a colliding unspent coinbase impossible on that chain. From height 1,983,702 the lookup is required. Testnet, regtest, and signet have no exempt blocks. Regtest and signet never skip the lookup.
 
 Enforced by `bip_validation::check_bip30`. `ForkId::Bip30` is active at every height (`height <= u64::MAX`).
 
 ### Table 4 — Consensus script verification flags at activation (mainnet)
+
+These `SCRIPT_VERIFY_*` bitmasks are a reference-implementation flag mapping for the consensus rules above, not wire consensus encoding.
 
 | Flag | Value | Activation height | Always-on after activation? |
 |------|-------|-------------------|----------------------------|
@@ -819,7 +832,7 @@ BIP activation rule entries (refer to **[§8 of this register](#8-activation-hei
 ### SF-001
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** The block script mask MUST include SCRIPT_VERIFY_P2SH at every height, except on a script-flag exception block.
+- **Rule:** P2SH spend rules MUST apply at every height, except on a script-flag exception block.
 - **Specification:** [§5.2.5](PROTOCOL.md#525-script-verification-flags) block script mask
 - **Implementation:** `block::script_cache::get_block_script_verify_flags_core` — Z3 consensus-set `block_script_mask`
 
@@ -903,7 +916,7 @@ BIP activation rule entries (refer to **[§8 of this register](#8-activation-hei
 ### SF-013
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Before BIP147 activation, the connect mask does not set SCRIPT_VERIFY_NULLDUMMY, so a non-empty CHECKMULTISIG dummy passes.
+- **Rule:** Before BIP147 activation, a non-empty CHECKMULTISIG dummy MUST pass.
 - **Specification:** [§5.4.5](PROTOCOL.md#545-bip147-nulldummy-enforcement)
 - **Implementation:** `block::script_cache::get_block_script_verify_flags_core`. `bip_validation::check_bip147` returns success before the height and is not the connect path.
 
@@ -1102,7 +1115,7 @@ Segregated witness rules (Orange Paper [§11.1](PROTOCOL.md#111-segregated-witne
 ### SEG-003
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** SegWit v0 witness programs MUST be 20 or 32 bytes; invalid lengths MUST be rejected.
+- **Rule:** A spend of a SegWit v0 witness program MUST fail unless the program is 20 or 32 bytes.
 - **Specification:** [§11.1.3](PROTOCOL.md#1113-witness-program-extraction) **F_WitnessProgramLength20Valid**, **F_WitnessProgramLength32Valid**, **F_WitnessProgramLengthInvalid**
 - **Implementation:** `witness::validate_witness_program_length` — Z3-verified (F_* formulas)
 
@@ -1116,7 +1129,7 @@ Segregated witness rules (Orange Paper [§11.1](PROTOCOL.md#111-segregated-witne
 ### SEG-005
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Witness commitment MUST be SHA256d(WitnessRoot ∥ witness_reserved_value), not root alone.
+- **Rule:** The witness commitment MUST be SHA256d(WitnessRoot ∥ witness_reserved_value), not the root alone (identity failure — see Identity vs Validity).
 - **Specification:** [§11.1.5](PROTOCOL.md#1115-witness-commitment-validation) ValidateWitnessCommitment
 - **Implementation:** `segwit::validate_witness_commitment` — Z3-verified (spec_locked)
 
@@ -1137,7 +1150,7 @@ Segregated witness rules (Orange Paper [§11.1](PROTOCOL.md#111-segregated-witne
 ### SEG-008
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** A witness version byte MUST be OP_0 or OP_1 through OP_16. OP_1NEGATE and OP_RESERVED are not witness versions.
+- **Rule:** A scriptPubKey is a witness program only when it starts with OP_0 or OP_1 through OP_16 and a single push of 2 to 40 bytes. OP_1NEGATE and OP_RESERVED do not start a witness program.
 - **Specification:** [§11.1.3](PROTOCOL.md#1113-witness-program-extraction) **F_WitnessVersionRejected**, **F_WitnessVersionAccepted**
 - **Implementation:** `witness::is_upgradable_witness_program` — Z3-verified (F_WitnessVersionRejected, F_WitnessVersionAccepted)
 
@@ -1164,7 +1177,7 @@ Taproot spending rules (Orange Paper [§11.2](PROTOCOL.md#112-taproot)).
 ### TAP-001
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** P2TR scriptPubKey MUST be 34 bytes: OP_1 (0x51) PUSH32 (0x20) + 32-byte x-only key.
+- **Rule:** A scriptPubKey is pay-to-taproot when it is 34 bytes: OP_1 (0x51), PUSH32 (0x20), and a 32-byte x-only key. A spend of that output MUST then satisfy the Taproot rules.
 - **Specification:** [§11.2.1](PROTOCOL.md#1121-taproot-script-validation) ValidateTaprootScript, **F_TaprootOutputScriptLengthInvalid**
 - **Implementation:** `taproot::validate_taproot_script`, `taproot::is_taproot_output` — Z3-verified (F_* formulas)
 
@@ -1234,7 +1247,7 @@ Taproot spending rules (Orange Paper [§11.2](PROTOCOL.md#112-taproot)).
 ### TAP-011
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** In a tapscript, OP_CHECKSIG and OP_CHECKSIGVERIFY have no numeric argument. An empty signature is false. An empty key fails. A key that is neither empty nor 32 bytes accepts a non-empty signature when SCRIPT_VERIFY_DISCOURAGE_UPGRADABLE_PUBKEYTYPE is clear.
+- **Rule:** In a tapscript, OP_CHECKSIG and OP_CHECKSIGVERIFY have no numeric argument. An empty signature evaluates to false; an empty public key fails; any non-empty public key whose length is not 32 bytes succeeds for any non-empty signature under consensus rules (reserved as an upgradeable key version; discouraging unknown key versions is relay policy only).
 - **Specification:** [§11.2.8](PROTOCOL.md#1128-tapscript-opcodes-and-sigop-counting-bip-342) tapscript OP_CHECKSIG
 - **Implementation:** `script::eval_checksig_tapscript`
 
@@ -1261,14 +1274,14 @@ Reorg and chain-work rules (Orange Paper [§11.3](ARCHITECTURE.md#113-chain-reor
 ### REORG-001
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** ShouldReorganize MUST return true only when the candidate chain is valid and has strictly greater cumulative work than the active chain.
+- **Rule:** A candidate chain replaces the active chain only when it is valid and has strictly greater cumulative work.
 - **Specification:** [§11.3](ARCHITECTURE.md#113-chain-reorganization) ShouldReorganize
 - **Implementation:** `reorganization::should_reorganize` — Z3-verified (Tier 1)
 
 ### REORG-002
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** CalculateChainWork MUST sum GetBlockProof(header.bits). GetBlockProof is `(~target / (target + 1)) + 1`, where target is ExpandTarget(bits), and 0 when that target is 0. The sum of the targets is not chain work.
+- **Rule:** Cumulative chain work MUST be the sum of per-block proof-of-work values `(~target / (target + 1)) + 1` over the chain's headers, where `target` is the expanded header target (and 0 when `target` is 0). Summing raw targets is not chain work.
 - **Specification:** [§11.3](ARCHITECTURE.md#113-chain-reorganization) CalculateChainWork
 - **Implementation:** `reorganization::calculate_chain_work`, `pow::get_block_proof` — Z3-verified (Tier 1)
 
@@ -1282,7 +1295,7 @@ Reorg and chain-work rules (Orange Paper [§11.3](ARCHITECTURE.md#113-chain-reor
 ### REORG-004
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** ReorganizeChain MUST disconnect blocks back to common ancestor then connect new chain blocks in order.
+- **Rule:** After a reorg, the UTXO set MUST equal the set obtained by connecting the new valid chain from the common ancestor.
 - **Specification:** [§11.3](ARCHITECTURE.md#113-chain-reorganization) ReorganizeChain
 - **Implementation:** `reorganization::reorganize_chain` — Z3-verified (spec_locked)
 
@@ -1343,14 +1356,14 @@ Implementation safety properties (Orange Paper [§13.3](PROTOCOL.md#133-engineer
 ### ENG-001
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Serialize/deserialize MUST be inverse operations for transactions, SegWit transactions, and headers.
+- **Rule:** The transaction id and block hash MUST be computed from the canonical serialization of the transaction and header.
 - **Specification:** [§13.3.2](PROTOCOL.md#1332-serializationdeserialization-correctness) **Theorem 13.3.2.1–13.3.2.2**, [§8.2.2](PROTOCOL.md#822-round-trip-properties) Round-Trip Properties
 - **Implementation:** `blvm_primitives::serialization::*` — Z3-verified (property tests; blvm-primitives)
 
 ### ENG-002
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Malformed or truncated wire data MUST be rejected deterministically.
+- **Rule:** Bytes that are not a well-formed block or transaction MUST NOT be accepted as that block or transaction.
 - **Specification:** [§13.3.4](PROTOCOL.md#1334-parser-determinism) Parser Determinism
 - **Implementation:** `blvm_primitives::serialization::*` — Z3-verified (property tests)
 
@@ -1432,7 +1445,9 @@ HDR-008 node wiring; UTX-005 `VerifyUtxoSupply`; BIP54 BLK-012–014; ConnectBlo
 Tier 1 records what Bitcoin mainnet currently accepts. A historical BIP sentence is provenance. It is not a license to split from the chain mainnet nodes already enforce.
 
 - `TX-004`, `TX-002`, `TX-003`, `CONST-002`, and `TX-007` stay Tier 1. Removing them changes which blocks or transactions mainnet accepts.
-- Merkle-root mismatch, CVE-2012-2459 mutation, witness-commitment mismatch, and unexpected witness data reject the received bytes. They do not permanently mark the header hash invalid.
+- Merkle-root mismatch, CVE-2012-2459 mutation, witness-commitment mismatch, unexpected witness data, and a 64-byte stripped transaction in a block with no leading coinbase reject the received bytes. They do not permanently mark the header hash invalid.
+- HDR-003 is Tier 5. On mainnet at height ≥ 1, HDR-005 already rejects a zero timestamp.
+- BIP30 stays in force at every height except the two Table 3 blocks. Skipping the lookup between BIP34 and height 1,983,702 is current mainnet implementation provenance. It is not a change in accepted blocks.
 - BIP54 stays Tier 4. Its Tier 4 text follows BIP54: the 64-byte rule has no coinbase exemption; the 2,500 sigop cap counts scriptSig, spent scriptPubKey, and P2SH redeemScript; BIP54 assigns no version bit.
 - Assume-valid script skipping is a sync optimization. It is not a Tier 1 validity rule.
 
@@ -1442,15 +1457,15 @@ Tier 1 records what Bitcoin mainnet currently accepts. A historical BIP sentence
 
 | Metric | Count |
 |--------|------:|
-| **Total rules** | **172** |
-| **With Orange Paper backing** | **172** |
+| **Total rules** | **173** |
+| **With Orange Paper backing** | **173** |
 | **UNIMPLEMENTED gaps (all crates)** | **0** |
 | **UNSPECIFIED / partial** | **0** |
 | **Activation height tables** | **4** ([§8 of this register](#8-activation-height-tables)) |
 
 **Tier 1 Z3 functions:** `get_block_subsidy`, `expand_target`, `compress_target`, `check_proof_of_work`, `get_next_work_required`, `compute_block_tx_ids_spec`, `calculate_chain_work`, `should_reorganize`
 
-**F_* formula witnesses (Z3):** 73 functions in `spec_witnesses.rs` covering subsidy (including tight zero at 33H, exact issued supply, issued-below-cap, and one-step monotonicity), fees, headers, BIP pre-activation passes, CLTV (including `(0,0)` pass), CSV, SegWit, Taproot activation, MTP index (n=2/4/11), combined stack limits, sequence-lock height add, next-work clamp, and engineering invariants.
+**F_* formula witnesses (Z3):** 71 functions in `spec_witnesses.rs` covering subsidy (including tight zero at 33H, exact issued supply, issued-below-cap, and one-step monotonicity), fees, headers, BIP pre-activation passes, CLTV (including `(0,0)` pass), CSV, SegWit, Taproot activation, MTP index (n=2/4/11), combined stack limits, sequence-lock height add, next-work clamp, and engineering invariants.
 
 ---
 

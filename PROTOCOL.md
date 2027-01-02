@@ -228,7 +228,7 @@ Four invariants are universal across this specification and never restated per-f
 
 **Script**: $\mathcal{SC} = \mathbb{S}$ (sequence of [opcodes](https://en.bitcoin.it/wiki/Script))  
 **Witness**: $\mathcal{W} = \mathbb{S}^*$ (stack of byte strings)  
-**Stack**: $\mathcal{ST} = \mathbb{S}^*$ (execution stack, see [Script Execution](#52-script-execution))
+**Stack**: $\mathcal{ST} = \mathbb{S}^*$ (execution stack of byte strings, see [Script Execution](#52-script-execution)). A stack item is a byte string. Numeric opcodes interpret that byte string as a script number. The stack itself is not a stack of integers.
 
 ## 4. Consensus Constants
 
@@ -900,7 +900,7 @@ Where $S_{max} = 80,000$ (MAX_BLOCK_SIGOPS_COST).
 - **Stack Input**: $\emptyset$
 - **Stack Output**: $[\text{EncodeCScriptNum}(|stack|)]$ where $|stack|$ is the current stack depth
 - **Validation**: $\text{OP_DEPTH}(stack) = stack \cup [\text{EncodeCScriptNum}(|stack|)]$
-- **CScriptNum Encoding**: Depth is encoded as a minimal little-endian byte string (CScriptNum format)
+- **Byte-string encoding**: The stack holds byte strings. Depth is pushed as the minimal little-endian script-number encoding of that count.
 
 **Properties**:
 - Depth accuracy: $\text{OP_DEPTH}(stack) = stack' \implies \text{DecodeCScriptNum}(stack'[|stack'|-1]) = |stack|$ (pushed value equals stack depth before OP_DEPTH)
@@ -1080,7 +1080,7 @@ For block $b = (h, txs)$ with UTXO set $us$ at height $height$:
 |------|-----------|----------------|
 | H01 — Version before BIP34 | no minimum; version 0 is valid | `check_bip90` (§5.4.4) |
 | H02 — Height-dependent version (BIP90) | $h.\text{version} \geq \text{MinVersion}(height)$ | `check_bip90` (§5.4.4) |
-| H03 — Non-zero timestamp | $h.\text{timestamp} \neq 0$ (redundant on mainnet at height $\geq 1$, where H05 implies $h.\text{timestamp} > 1{,}231{,}006{,}505 > 0$) | `validate_block_header` |
+| H03 — Non-zero timestamp | $h.\text{timestamp} \neq 0$ (redundant on mainnet at height $\geq 1$, where H05 implies $h.\text{timestamp} > 1{,}231{,}006{,}505 > 0$; not a separate Tier 1 rule) | `validate_block_header` |
 | H04 — Timestamp within window | $h.\text{timestamp} \leq ctx.\text{local\_time} + \text{MAX\_FUTURE\_BLOCK\_TIME}$ (compared against the node's local wall-clock time, not peer-adjusted time) | `validate_block_header` |
 | H05 — Timestamp after MTP | $h.\text{timestamp} > \text{MedianTimePast}(\text{recent headers})$ | `validate_block_header` |
 | H06 — Non-zero bits | $h.\text{bits} \neq 0$ | `validate_block_header` |
@@ -1102,7 +1102,7 @@ $$\text{MinVersion}(height) = \begin{cases} 4 & \text{if BIP65 active at } heigh
 **Properties**:
 - Boolean result: $result \in \{\text{true}, \text{false}\}$
 
-**Note**: Non-zero timestamp: $result = \text{true} \implies h.\text{timestamp} \neq 0$. Non-zero bits: $result = \text{true} \implies h.\text{bits} \neq 0$. PoW necessary: $result = \text{true} \implies \text{CheckProofOfWork}(h) = \text{true}$ and $h.\text{bits}$ equals the required work.
+**Note**: Non-zero bits: $result = \text{true} \implies h.\text{bits} \neq 0$. PoW necessary: $result = \text{true} \implies \text{CheckProofOfWork}(h) = \text{true}$ and $h.\text{bits}$ equals the required work. Non-zero timestamp ($h.\text{timestamp} \neq 0$, H03) is redundant on mainnet at height $\geq 1$ because H05 already requires $h.\text{timestamp} > \text{MTP} \geq 1{,}231{,}006{,}505 > 0$ (Tier 5 scaffolding; checked only when `validate_block_header` is invoked without a time context).
 
 **Notes:**
 
@@ -1302,7 +1302,7 @@ Testnet, regtest, and signet have an empty exception set. A different block at e
 
 *Proof*: If $\text{txid}(tx)$ still has an unspent output in $us$ and $(h, id) \notin \text{BIP30Repeat}$, then $\text{BIP30Check} = \text{invalid}$.
 
-After the height-in-coinbase rule, a chain whose block at that activation has the known hash cannot create a new duplicate until a pre-activation coinbase carries an indicated height of 1,983,702 or greater. The check is mandatory again from that height. Skipping the lookup is allowed only inside that window, and only on that chain.
+*Provenance note (implementation optimization):* After BIP34 activation on a chain whose block at height 227,931 carries the known mainnet hash, no new coinbase can collide with an earlier coinbase until a pre-activation coinbase's scriptSig encodes height 1,983,702 or greater. Skipping the unspent-output lookup inside that window is an implementation optimization and does not change which blocks are valid. The rule itself never deactivates.
 
 **Activation**: Block 0. The rule does not deactivate.
 
@@ -1513,6 +1513,8 @@ Where:
 
 **DecodeCScriptNum**: $\mathbb{S} \rightarrow \mathbb{Z}$
 
+This function interprets a stack byte string as a script number. It does not change the stack type: stack items remain byte strings.
+
 **Properties**:
 - Empty byte array: $|bytes| = 0 \implies \text{DecodeCScriptNum}(bytes) = 0$ (empty array decodes to 0)
 - Minimal encoding: $result$ interprets bytes as minimal little-endian signed integer
@@ -1534,12 +1536,12 @@ Where $\text{DecodeLittleEndian}(bytes)$ decodes bytes as a minimal little-endia
 **OP_CHECKMULTISIG Stack Consumption**: OP_CHECKMULTISIG consumes $m + n + 3$ stack elements where:
 1. $m$ signatures
 2. $n$ public keys
-3. $n = \text{DecodeCScriptNum}(stack[|stack|-1])$ (public key count, the top item, decoded via CScriptNum)
-4. $m = \text{DecodeCScriptNum}(stack[|stack| - n - 2])$ (signature threshold, under the $n$ public keys, decoded via CScriptNum)
+3. $n = \text{DecodeCScriptNum}(stack[|stack|-1])$ (public key count: the top stack item is a byte string, interpreted as a script number)
+4. $m = \text{DecodeCScriptNum}(stack[|stack| - n - 2])$ (signature threshold: the item under the $n$ public keys is a byte string, interpreted as a script number)
 5. **Dummy element** (must be empty with BIP147)
 
 **Properties**:
-- CScriptNum decoding: $m = \text{DecodeCScriptNum}(m_{bytes})$ and $n = \text{DecodeCScriptNum}(n_{bytes})$ where $m_{bytes}$ and $n_{bytes}$ are the byte strings on the stack
+- Script-number decoding: $m = \text{DecodeCScriptNum}(m_{bytes})$ and $n = \text{DecodeCScriptNum}(n_{bytes})$ where $m_{bytes}$ and $n_{bytes}$ are the byte strings on the stack
 - Empty array handling: $|m_{bytes}| = 0 \implies m = 0$ (empty array decodes to 0)
 - Minimal encoding of $m_{bytes}$ and $n_{bytes}$ is `MINIMALDATA`. The block mask does not set that flag.
 
@@ -1552,11 +1554,11 @@ $$result == 1$$
 
 Before BIP147 activation (fork not yet active), all CHECKMULTISIG operations pass the null-dummy check regardless of the dummy element's content.
 
-**Theorem 5.4.5.1** (OP_CHECKMULTISIG CScriptNum Requirement): OP_CHECKMULTISIG must use CScriptNum decoding for $m$ and $n$ values.
+**Theorem 5.4.5.1** (OP_CHECKMULTISIG script-number operands): OP_CHECKMULTISIG reads $m$ and $n$ as script numbers decoded from the byte strings on the stack.
 
 $$\forall stack \in \mathcal{ST}: \text{OP_CHECKMULTISIG}(stack) \text{ uses } n = \text{DecodeCScriptNum}(stack[|stack|-1]) \land m = \text{DecodeCScriptNum}(stack[|stack| - n - 2])$$
 
-*Proof*: From the definition of $\text{DecodeCScriptNum}$, OP_CHECKMULTISIG parameters use CScriptNum decoding. This allows empty byte arrays to be interpreted as 0, which is required for certain edge cases (e.g., block 299,917). Raw byte parsing would reject empty arrays, but CScriptNum correctly decodes them to 0.
+*Proof*: The stack holds byte strings. OP_CHECKMULTISIG interprets the count items with $\text{DecodeCScriptNum}$. An empty byte string decodes to 0, which is required for certain edge cases (e.g., block 299,917). Treating those items as raw integers would reject empty arrays.
 
 ---
 
@@ -1999,18 +2001,6 @@ After BIP54 activation, the coinbase transaction must have $\text{lockTime} = he
 **Activation**: Network-specific (e.g. regtest: 0; mainnet/testnet: configurable or $u64::\text{MAX}$ until set).
 
 **Bip9Deployment for BIP54**: BIP54 does not assign a version bit, start time, or timeout. Until a deployment is published, mainnet activation stays unset. A local test default is not a consensus parameter.
-
-**Formula** (**F_Bip54SignalBit**):
-$$result == 15$$
-
-This formula records the current BLVM test default only. It is not a BIP54 consensus constant.
-
-**Formula** (**F_Bip54StartTimeZero**):
-$$result == 0$$
-
-This formula records the current BLVM test default only. It is not a BIP54 consensus constant.
-
-BIP54 assigns no deployment timeout. A local test default of $2^{64}-1$ is not a consensus parameter. That value exceeds the Z3 translator's literal range and is stated in prose rather than as a formula.
 
 **Formula** (**F_BIP54ActivationThreshold**):
 $$result == \text{true}$$
@@ -3039,6 +3029,8 @@ are entitled to produce.
 $$result == 0$$
 
 If any adjacent pair on an unpadded level is equal, the merkle function reports the mutation. The copy appended for an odd level is not a mutation: when no unpadded pair is equal, the result is not the mutation error.
+
+A block whose first transaction is not a coinbase, and that contains any transaction whose witness-stripped size is exactly 64 bytes, is also classified as mutated. That block is already invalid because the first transaction is not a coinbase. The classification rejects the received bytes. It does not permanently mark the header hash invalid.
 
 **Definition** (Bitcoin standard, double SHA-256):
 1. Let $L_0 = H$ (leaf level).
