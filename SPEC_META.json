@@ -1,8 +1,8 @@
 {
-  "version": "0.0.0-dev+c98cc2e",
-  "git_describe": "c98cc2e",
-  "sha": "c98cc2e1735110077f6e1b48708e0315088041dd",
-  "ref": "docs/unstated-script-rules-from-50",
+  "version": "0.0.0-dev+f9ed9a4",
+  "git_describe": "f9ed9a4",
+  "sha": "f9ed9a4c57e85bfb05614c265a3d2c84982122ae",
+  "ref": "main",
   "content_sha256": "e21c983618af65c318246d3b928d98dcc359bec6d5e053b8537876f5ee79a897",
-  "generated_at": "2027-01-02T13:36:13.335Z"
+  "generated_at": "2027-01-02T16:28:07.337Z"
 }
