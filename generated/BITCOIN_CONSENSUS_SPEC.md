@@ -520,7 +520,7 @@ In tapscript, an opcode is an immediate success when it occurs anywhere in the s
 | OP_ELSE | 0x67 | 0 | control |
 | OP_ENDIF | 0x68 | 0 | control |
 | OP_VERIFY | 0x69 | 1 | verify |
-| OP_RETURN | 0x6a | 0 | reserved |
+| OP_RETURN | 0x6a | 0 | when-run |
 | OP_TOALTSTACK | 0x6b | 1 | altstack |
 | OP_FROMALTSTACK | 0x6c | 0 | altstack |
 | OP_2DROP | 0x6d | 2 | drop |
@@ -605,7 +605,7 @@ In tapscript, an opcode is an immediate success when it occurs anywhere in the s
 | OP_NOP10 | 0xb9 | 0 | nop |
 | OP_CHECKSIGADD | 0xba | 3 | sigadd in tapscript; reserved otherwise |
 | OP_CHECKSIGFROMSTACK | 0xcc | 0 | success until CSFS is active |
-| OP_INVALIDOPCODE | 0xff | 0 | reserved |
+| OP_INVALIDOPCODE | 0xff | 0 | when-run |
 
 **P2SH Detection**: $\text{IsP2SH}(spk) = (|spk| = 23) \land (spk[0] = 0xa9) \land (spk[1] = 0x14) \land (spk[22] = 0x87)$
 

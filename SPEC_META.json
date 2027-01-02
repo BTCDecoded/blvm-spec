@@ -1,8 +1,8 @@
 {
-  "version": "0.0.0-dev+f9ed9a4",
-  "git_describe": "f9ed9a4",
-  "sha": "f9ed9a4c57e85bfb05614c265a3d2c84982122ae",
-  "ref": "main",
-  "content_sha256": "e21c983618af65c318246d3b928d98dcc359bec6d5e053b8537876f5ee79a897",
-  "generated_at": "2027-01-02T16:28:07.337Z"
+  "version": "0.0.0-dev+45d0dbc",
+  "git_describe": "45d0dbc",
+  "sha": "45d0dbc6891cb5d4a5f7bc1d8b18755877d8691c",
+  "ref": "docs/opcode-table-when-run",
+  "content_sha256": "7f212f19faba51d447d28811c034fa18653165d32ab3ee2c13ec099983011845",
+  "generated_at": "2027-01-02T16:43:38.175Z"
 }
