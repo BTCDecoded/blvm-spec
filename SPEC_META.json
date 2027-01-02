@@ -1,8 +1,8 @@
 {
-  "version": "0.0.0-dev+52e73d6",
-  "git_describe": "52e73d6",
-  "sha": "52e73d6877fa2150d4b607f5a6731efb4501095e",
-  "ref": "fix/spec-review-remain",
-  "content_sha256": "2ac322bc6ac32c482894876b7ea62b0aa621f1e640f81ac929c3743e98bc76fb",
-  "generated_at": "2027-01-02T11:34:17.596Z"
+  "version": "0.0.0-dev+c98cc2e",
+  "git_describe": "c98cc2e",
+  "sha": "c98cc2e1735110077f6e1b48708e0315088041dd",
+  "ref": "docs/unstated-script-rules-from-50",
+  "content_sha256": "e21c983618af65c318246d3b928d98dcc359bec6d5e053b8537876f5ee79a897",
+  "generated_at": "2027-01-02T13:36:13.335Z"
 }
