@@ -363,14 +363,14 @@ Rules specific to coinbase transaction structure and validation.
 ### CB-005
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** A transaction id that already has an unspent output is invalid at every height, except the two mainnet blocks in Table 3. The check does not turn off. After the known height-in-coinbase block the lookup may be skipped until height 1,983,702.
+- **Rule:** A transaction whose txid matches an earlier transaction that still has at least one unspent output MUST be rejected at every height, except the two historical mainnet blocks in Table 3.
 - **Specification:** [§5.4.1](PROTOCOL.md#541-bip30-duplicate-transaction-ids) BIP30Check, **Theorem 5.4.1**
 - **Implementation:** `bip_validation::check_bip30` — Z3-verified (spec_locked)
 
 ### CB-006
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** A duplicate transaction id that is not one of those two blocks MUST be rejected. The check does not turn off. After the known height-in-coinbase block the lookup may be skipped until height 1,983,702.
+- **Rule:** Any duplicate transaction id with an unspent output outside the two Table 3 mainnet blocks MUST be rejected at every height.
 - **Specification:** [§5.4.1](PROTOCOL.md#541-bip30-duplicate-transaction-ids) **F_BIP30DuplicateRejected**
 - **Implementation:** `bip_validation::check_bip30` — Z3-verified (F_BIP30DuplicateRejected)
 
@@ -516,14 +516,14 @@ Script execution, flags, and signature-operation counting.
 ### SC-016
 - **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
 - **Confidence:** high
-- **Rule:** When a block hash is in ScriptFlagExceptions, override flags MUST be used instead of CalculateScriptFlags.
+- **Rule:** Implementations that optimize historical validation by applying P2SH, SegWit, or Taproot rules from genesis MUST exempt the historical pre-activation blocks whose scripts predate those soft forks (provenance: Bitcoin Core 0.17.0 and 24.0 script-flag exception hashes).
 - **Specification:** [§5.2.6](PROTOCOL.md#526-script-flag-exceptions) ScriptFlagExceptions, GetBlockScriptFlags
 - **Implementation:** `block::script_cache::get_block_script_flags` — Z3-verified (spec_locked)
 
 ### SC-017
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** The block script mask MUST start as `P2SH | WITNESS | TAPROOT` for every transaction in the block. A script-flag exception hash replaces that mask. An exception may replace it with a smaller set. `DERSIG`, `CHECKLOCKTIMEVERIFY`, `CHECKSEQUENCEVERIFY`, and `NULLDUMMY` are then OR'd at their activation heights. `SCRIPT_VERIFY_WITNESS` MUST NOT depend on a non-empty witness or on `IsSegWitTransaction`.
+- **Rule:** Each script soft fork (P2SH, strict DER, CLTV, CSV, SegWit, NULLDUMMY, Taproot) MUST be enforced from its activation point (Table 1) for every transaction in the block regardless of whether a transaction carries witness data. Enforcing P2SH, SegWit, and Taproot from genesis with historical pre-activation block-hash exceptions is an equivalent mainnet optimization (provenance: Bitcoin Core 0.17.0 / 24.0) that agrees on the mainnet chain.
 - **Specification:** [§5.2.5](PROTOCOL.md#525-script-verification-flags) block script mask, [§5.2.6](PROTOCOL.md#526-script-flag-exceptions) ScriptFlagExceptions
 - **Implementation:** `block::script_cache::get_block_script_verify_flags_core` — the connect mask. `get_block_script_flags` is not the connect path.
 
@@ -585,14 +585,14 @@ UTXO set transitions and invariants.
 ### UTX-001
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Non-coinbase ApplyTransaction MUST remove all spent prevouts. An output joins the set unless its script begins with `OP_RETURN` or is longer than 10,000 bytes.
+- **Rule:** Applying a non-coinbase transaction MUST mark all of its spent outpoints as spent and record its newly created outputs as unspent. (Storage pruning of provably unspendable `OP_RETURN`-led or `>10,000`-byte outputs is a storage optimization, not a consensus rule; spending such outputs fails script validation regardless. Provenance note: Bitcoin Core 0.9.0 and 0.13.0 excluded those outputs from its coins cache, which indirectly relaxed BIP30 for transactions whose only unspent outputs are of those kinds; see [D-11](SPEC_CORE_DELTA.md#d-11--overlay-inserts-every-output).)
 - **Specification:** [§5.3.2](PROTOCOL.md#532-transaction-application-equivalence) ApplyTransaction
 - **Implementation:** the chain set the node reports. `block::apply::apply_transaction` inserts every output; [D-11](SPEC_CORE_DELTA.md#d-11--overlay-inserts-every-output) records that superset.
 
 ### UTX-002
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Coinbase ApplyTransaction adds outputs that join and removes no inputs. An output joins the set unless its script begins with `OP_RETURN` or is longer than 10,000 bytes.
+- **Rule:** Applying a coinbase transaction consumes no inputs and records its newly created outputs as unspent (subject to coinbase maturity and genesis coinbase unspendability). Storage pruning of provably unspendable outputs is not a consensus rule; see [D-11](SPEC_CORE_DELTA.md#d-11--overlay-inserts-every-output).
 - **Specification:** [§5.3.2](PROTOCOL.md#532-transaction-application-equivalence) ApplyTransaction
 - **Implementation:** the chain set the node reports. `block::apply::apply_transaction` inserts every output; [D-11](SPEC_CORE_DELTA.md#d-11--overlay-inserts-every-output) records that superset.
 
@@ -627,7 +627,7 @@ UTXO set transitions and invariants.
 ### UTX-007
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Spent prevouts MUST exist in the UTXO set before a non-coinbase transaction is accepted.
+- **Rule:** Every input of a non-coinbase transaction MUST reference an existing output created in a prior block or an earlier transaction in the same block that has not already been spent (combining missing-prevout, unconfirmed/forward-reference, and double-spend rejection).
 - **Specification:** [§5.1](PROTOCOL.md#51-transaction-validation) CheckTxInputs
 - **Implementation:** `transaction::check_tx_inputs` — Z3-verified (spec_locked)
 
@@ -745,13 +745,13 @@ Height-dependent, time-dependent, and sequence-lock rules.
 
 ## 8. Activation Height Tables
 
-Canonical activation and deactivation heights for this register (**not** Orange Paper [§8 Security Properties](PROTOCOL.md#8-security-properties)). Source: `blvm-primitives` constants (`BIP*_ACTIVATION_*`), `blvm-consensus::activation::ForkActivationTable`, Orange Paper [§5.4](PROTOCOL.md#54-bip-validation-rules) and [§5.2.5](PROTOCOL.md#525-script-verification-flags). Heights are **inclusive** (rule active when `height >= activation`). The duplicate-transaction check is active at every height and does not turn off. After the known height-in-coinbase block the lookup may be skipped until height 1,983,702.
+Canonical activation and deactivation heights for this register (**not** Orange Paper [§8 Security Properties](PROTOCOL.md#8-security-properties)). Source: `blvm-primitives` constants (`BIP*_ACTIVATION_*`), `blvm-consensus::activation::ForkActivationTable`, Orange Paper [§5.4](PROTOCOL.md#54-bip-validation-rules) and [§5.2.5](PROTOCOL.md#525-script-verification-flags). Heights are **inclusive** (rule active when `height >= activation`). The duplicate-transaction check (BIP30) is active at every height except the two Table 3 mainnet blocks.
 
 ### Table 1 — Soft fork activation heights
 
 | Fork | BIP | Mainnet | Testnet | Regtest | Signet | Enforced by |
 |------|-----|---------|---------|---------|--------|-------------|
-| P2SH | 16 | baseline mask | 0 | 0 | 0 | `get_block_script_verify_flags_core`. Height 173,805 gates `CalculateScriptFlags` only |
+| P2SH | 16 | 173,805 (timestamp ≥ 1,333,238,400) | 0 | 0 | 0 | BIP16 activation (provenance: Core 0.16.0 buried at 173,805; Core 0.17.0 applies from genesis with block 170,060 exception) |
 | Height in coinbase | 34 | 227,931 | 21,111 | 1 | 1 | `BIP34Check`, `BIP90Check` (min version 2) |
 | Strict DER | 66 | 363,725 | 330,776 | 1 | 1 | `BIP66Check`, `BIP90Check` (min version 3) |
 | CLTV | 65 | 388,381 | 581,885 | 1 | 1 | `BIP65Check`, `BIP90Check` (min version 4) |
@@ -759,7 +759,7 @@ Canonical activation and deactivation heights for this register (**not** Orange 
 | Median time past | 113 | 419,328 | 770,112 | 0 | 1 | H05 header floor whenever a time context is present. These heights are the BIP113 locktime cutoff in `enforce_tx_finality`, not a gate on the header check |
 | SegWit v0 | 141 | 481,824 | 834,624 | 0 | 1 | `ValidateSegWitBlock` (witness data on the block and the commitment). Spending a witness program follows the mask |
 | NULLDUMMY | 147 | 481,824 | 834,624 | 0 | 1 | `get_block_script_verify_flags_core` |
-| Taproot | 341/342 | mask | mask | 0 | 1 | block script mask. `taproot_activation_height` is not the spending gate |
+| Taproot | 341/342 | 709,632 | 2,011,968 | 0 | 1 | BIP341/342 activation (provenance: Core 24.0 applies from genesis with historical exception hash) |
 | CTV | 119 | — (disabled) | — (disabled) | 0 | — (disabled) | `BIP119Check` (feature-gated; `u64::MAX` = never) |
 | CSFS | 348 | — (disabled) | — (disabled) | 0 | — (disabled) | `BIP348Check` (feature-gated) |
 | Consensus cleanup | 54 | — (disabled) | — (disabled) | configurable | — (disabled) | `IsBip54ActiveAt`, version bits |
@@ -791,7 +791,7 @@ The duplicate-transaction check is active on every network at every height. It d
 | 91,842 | `00000000000a4d0a398161ffc163c503763b1f4360639393e0e4c8e300e0caec` |
 | 91,880 | `00000000000743f190a18c5577a3c2d2a1f610ae9601ac046a38084ccb7cd721` |
 
-On a chain whose block at the height-in-coinbase activation is the known one, the lookup may be skipped after that block until height 1,983,702. From that height the lookup is mandatory again. Testnet, regtest, and signet have no exempt blocks. Regtest and signet never skip the lookup.
+*Informative optimization note (provenance: Bitcoin Core 0.12.0 / 0.17.0):* On the mainnet chain, because the known BIP34 activation block at height 227,931 prevents duplicate coinbases until height 1,983,702 (where an earlier pre-BIP34 coinbase first matches the BIP34 height encoding), an implementation may skip the BIP30 lookup strictly within `(227,931, 1,983,702)` on the known mainnet chain without changing mainnet validity. Testnet, regtest, and signet have no exempt blocks.
 
 Enforced by `bip_validation::check_bip30`. `ForkId::Bip30` is active at every height (`height <= u64::MAX`).
 
@@ -799,14 +799,14 @@ Enforced by `bip_validation::check_bip30`. `ForkId::Bip30` is active at every he
 
 | Flag | Value | Activation height | Always-on after activation? |
 |------|-------|-------------------|----------------------------|
-| SCRIPT_VERIFY_P2SH | 0x01 | baseline mask | Yes (every tx; exception hashes replace the mask) |
+| SCRIPT_VERIFY_P2SH | 0x01 | 173,805 (BIP16) | Yes (provenance: Core 0.17.0 enforces from genesis with block 170,060 exception) |
 | SCRIPT_VERIFY_DERSIG | 0x04 | 363,725 | Yes (consensus block validation) |
 | SCRIPT_VERIFY_CHECKLOCKTIMEVERIFY | 0x200 | 388,381 | Yes |
 | SCRIPT_VERIFY_CHECKSEQUENCEVERIFY | 0x400 | 419,328 | Yes |
-| SCRIPT_VERIFY_WITNESS | 0x800 | baseline mask | Yes (every tx; exception hashes replace the mask) |
+| SCRIPT_VERIFY_WITNESS | 0x800 | 481,824 (BIP141) | Yes (provenance: Core 0.17.0 enforces from genesis with exception hash) |
 | SCRIPT_VERIFY_NULLDUMMY | 0x10 | 481,824 | Yes |
 
-`SCRIPT_VERIFY_WITNESS_PUBKEYTYPE` (0x8000) is standardness. The block mask does not set it. Height 173,805 is the BIP16 gate inside `CalculateScriptFlags`. It is not the connect mask.
+`SCRIPT_VERIFY_WITNESS_PUBKEYTYPE` (0x8000) is relay/standardness policy, not consensus. Note: buried deployment heights for BIP34/66/65 (BIP90) and BIP68/112/113/141/147 (provenance: Core 0.19.0) match the heights at which original ISM/BIP9 signaling activated on mainnet.
 
 Source: [§5.2.5](PROTOCOL.md#525-script-verification-flags) block script mask; implemented in `block::script_cache::get_block_script_verify_flags_core`.
 
@@ -819,56 +819,56 @@ BIP activation rule entries (refer to **[§8 of this register](#8-activation-hei
 ### SF-001
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** The block script mask MUST include SCRIPT_VERIFY_P2SH at every height, except when a script-flag exception replaces the mask. Height 173,805 is the BIP16 gate inside CalculateScriptFlags, and that function is not the connect mask.
+- **Rule:** P2SH (BIP16) MUST be enforced for mainnet blocks from activation (timestamp ≥ 1,333,238,400; mainnet height 173,805). Provenance note: Bitcoin Core 0.17.0 enforces P2SH from genesis with an exception for mainnet block 170,060, which agrees on the mainnet chain.
 - **Specification:** [§5.2.5](PROTOCOL.md#525-script-verification-flags) block script mask
 - **Implementation:** `block::script_cache::get_block_script_verify_flags_core` — Z3 consensus-set `block_script_mask`
 
 ### SF-002
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** BIP34 (height in coinbase) MUST activate at mainnet height 227,931.
+- **Rule:** BIP34 (height in coinbase) MUST be active from mainnet height 227,931 (buried deployment per BIP90; original activation was via ISM version counts, agreeing on all reachable mainnet blocks).
 - **Specification:** [§5.4.2](PROTOCOL.md#542-bip34-block-height-in-coinbase) BIP34Check
 - **Implementation:** `bip_validation::check_bip34` — Z3-verified (spec_locked)
 
 ### SF-003
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** BIP66 (strict DER) MUST activate at mainnet height 363,725.
+- **Rule:** BIP66 (strict DER) MUST be active from mainnet height 363,725 (buried deployment per BIP90; original activation was via ISM version counts, agreeing on all reachable mainnet blocks).
 - **Specification:** [§5.4.3](PROTOCOL.md#543-bip66-strict-der-signature-validation) BIP66Check
 - **Implementation:** `bip_validation::check_bip66` — Z3-verified (spec_locked)
 
 ### SF-004
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** BIP65 (CLTV) MUST activate at mainnet height 388,381.
+- **Rule:** BIP65 (CLTV) MUST be active from mainnet height 388,381 (buried deployment per BIP90; original activation was via ISM version counts, agreeing on all reachable mainnet blocks).
 - **Specification:** [§5.4.7](PROTOCOL.md#547-bip65-op_checklocktimeverify-cltv) BIP65Check, [§5.2.5](PROTOCOL.md#525-script-verification-flags)
 - **Implementation:** `block::script_cache::calculate_base_script_flags_for_block` — Z3-verified (spec_locked)
 
 ### SF-005
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** BIP68/112 (CSV) MUST activate at mainnet height 419,328.
+- **Rule:** BIP68/112 (CSV) MUST be active from mainnet height 419,328 (provenance: buried BIP9 deployment in Bitcoin Core 0.19.0; original activation was via BIP9 versionbits, agreeing on all reachable mainnet blocks).
 - **Specification:** [§5.5](PROTOCOL.md#55-sequence-locks-bip68), [§5.2.5](PROTOCOL.md#525-script-verification-flags)
 - **Implementation:** `block::script_cache::calculate_base_script_flags_for_block` — Z3-verified (spec_locked)
 
 ### SF-006
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** NULLDUMMY is added at mainnet height 481,824. Witness data on the block and the commitment use that height. Spending a witness program follows the mask.
+- **Rule:** SegWit (BIP141) and NULLDUMMY (BIP147) MUST be active from mainnet height 481,824 (provenance: buried BIP9 deployment in Bitcoin Core 0.19.0; Core 0.17.0 enforces witness script rules from genesis with a historical exception hash, agreeing on the mainnet chain).
 - **Specification:** [§11.1](PROTOCOL.md#111-segregated-witness-segwit), [§5.4.5](PROTOCOL.md#545-bip147-nulldummy-enforcement) BIP147Check
 - **Implementation:** `block::script_cache::calculate_base_script_flags_for_block` adds NULLDUMMY at that height. It does not set WITNESS and does not check witness data or the commitment.
 
 ### SF-007
 - **Tier:** T5 (Derived Theorems, Proofs, and Implementation Scaffolding)
 - **Confidence:** high
-- **Rule:** Taproot (BIP341/342) activation constant MUST be mainnet height 709,632. That constant is not the spending gate.
+- **Rule:** Taproot (BIP341/342) MUST be active from mainnet height 709,632. Provenance note: Bitcoin Core 24.0 enforces Taproot script rules from genesis with a historical exception hash, agreeing on the mainnet chain.
 - **Specification:** [§11.2](PROTOCOL.md#112-taproot) **F_TaprootActivationMainnet**
 - **Implementation:** `activation::taproot_activation_height` — Z3-verified (F_TaprootActivationMainnet)
 
 ### SF-008
 - **Tier:** T2 (Alternative-Network Consensus)
 - **Confidence:** high
-- **Rule:** Taproot activation constants MUST be testnet height 2,011,968, regtest height 0, and signet height 1. Those constants are not the spending gate.
+- **Rule:** Taproot (BIP341/342) MUST be active from testnet height 2,011,968, regtest height 0, and signet height 1.
 - **Specification:** [§11.2](PROTOCOL.md#112-taproot) **F_TaprootActivationTestnet**, **F_TaprootActivationRegtest**; signet uses height 1 per `ForkActivationTable`
 - **Implementation:** `activation::taproot_activation_height` — Z3-verified (F_* formulas)
 

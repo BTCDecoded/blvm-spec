@@ -172,7 +172,7 @@ without heuristics.
 | Files | `blvm-consensus/src/block/apply.rs`, `blvm-consensus/src/utxo_overlay.rs` |
 | Status | The overlay is a superset. Spending such an output fails either way. The attribute `spec_locked("5.3.2", "ApplyTransaction")` is not on `apply_transaction`. |
 
-**Rationale:** The paper's set is the set the node reports. The consensus function still inserts every output, including the coinbase witness commitment. That output is not spendable.
+**Rationale:** Excluding `OP_RETURN`-led (Bitcoin Core 0.9.0) and `>10,000`-byte (Bitcoin Core 0.13.0) outputs from the coins cache is a storage optimization, not a consensus rule; spending such outputs fails script validation either way. Recording all outputs in the abstract UTXO model also avoids freezing Core's accidental BIP30 relaxation (where a duplicate txid whose only unspent outputs were excluded was accepted by Core 0.9+/0.13+).
 
 ---
 
