@@ -176,17 +176,16 @@ without heuristics.
 
 ---
 
-## D-12 — Assume-valid script skip
+## D-12 — Assume-valid script skip (non-consensus IBD shortcut)
 
 | Field | Detail |
 |---|---|
-| Rule | Optional local sync optimization (Tier 5): script verification may be skipped for an ancestor of an assumed-valid block under the best header with two weeks of work above it. Signature-operation cost is still counted. |
-| Bitcoin Core | Never treats `defaultAssumeValid` as a checkpoint; if the hash at that height does not match, Core falls back to validating all scripts. |
-| BLVM consensus | `assume_valid_skips_signatures` requires the burial flag and does not reject a block on hash mismatch (matches Core after `blvm-consensus#69`). |
-| BLVM node | `connect_block_ibd_with_undo` is called with the burial flag false (`parallel_ibd/mod.rs`). No best header is recorded on that path, so the skip does not run and all scripts are validated. |
-| Status | Aligned with Core non-checkpoint semantics; skip remains an optional optimization. |
+| Classification | Non-consensus local sync degraded mode (outside T1 consensus; removed from `BLK-005`). |
+| Bitcoin Core | Optional IBD trust shortcut (`defaultAssumeValid`) that skips script verification for ancestors of a locally configured block hash when buried under sufficient header work; falls back to full verification on hash mismatch. |
+| BLVM | Validates all scripts from genesis by default (`connect_block_ibd_with_undo` passes the burial flag as `false`). |
+| Status | Documented as a non-consensus IBD trust shortcut only. |
 
-**Rationale:** Validating all scripts (Tier 1) and skipping buried ancestors of an assumed-valid block (Tier 5 optimization) reach the same mainnet validity verdict. Neither Core nor BLVM rejects a competing chain solely because a block at the assume-valid height has a different hash.
+**Rationale:** Block validity is deterministic and has no degrees: a block with an invalid script is invalid regardless of local configuration. Skipping script verification below a configured hash trades full verification for trust in that hash during initial block download; it is not a consensus rule and does not belong inside `BLK-005`.
 
 ---
 

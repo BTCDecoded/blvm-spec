@@ -127,9 +127,9 @@ Rules governing block body composition and connection.
 ### BLK-005
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Every transaction in a block MUST pass script verification (VerifyScript) against the evolving UTXO set. (Optional Tier 5 sync optimization: a node MAY skip VerifyScript for ancestors of an assumed-valid block under the best header with two weeks of work above it, while still counting sigop cost and falling back to full verification on any hash mismatch.)
+- **Rule:** Every non-coinbase transaction input in a block MUST pass script verification against its spent output script and witness data.
 - **Specification:** [§5.3](PROTOCOL.md#53-block-validation) ConnectBlock, [§5.2](PROTOCOL.md#52-script-execution) VerifyScript
-- **Implementation:** `block::connect::connect_block_inner` calls `script::verify_script`. The node passes the burial flag as false, so the assumed-valid skip does not run ([D-12](SPEC_CORE_DELTA.md#d-12--assume-valid-script-skip)).
+- **Implementation:** `block::connect::connect_block_inner` calls `script::verify_script`.
 
 ### BLK-006
 - **Tier:** T1 (Mainnet Consensus)
