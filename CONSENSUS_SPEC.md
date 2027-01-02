@@ -120,7 +120,7 @@ Rules governing block body composition and connection.
 ### BLK-004
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** Every transaction in a block MUST pass CheckTxInputs against the evolving UTXO set at the connecting height.
+- **Rule:** Every non-coinbase transaction in a block MUST spend only existing unspent outputs from prior blocks or earlier transactions in the same block (see `BLK-015`), with sufficient input value and satisfied coinbase maturity.
 - **Specification:** [§5.3](PROTOCOL.md#53-block-validation) ConnectBlock
 - **Implementation:** `block::connect::connect_block_inner` → `transaction::check_tx_inputs` — Z3-verified (spec_locked)
 
@@ -193,6 +193,12 @@ Rules governing block body composition and connection.
 - **Rule:** After BIP54 activation, at difficulty period boundaries block timestamps MUST satisfy timewarp mitigation rules.
 - **Specification:** [§5.4.9](PROTOCOL.md#549-bip54-consensus-cleanup) BIP54TimewarpCheck
 - **Implementation:** `bip_validation::check_bip54_timewarp` — spec_locked [§5.4.9](PROTOCOL.md#549-bip54-consensus-cleanup)
+
+### BLK-015
+- **Tier:** T1 (Mainnet Consensus)
+- **Confidence:** high
+- **Rule:** Transactions in a block MUST be validated strictly in block order; a transaction MUST NOT spend an output created by a later transaction in the same block (no forward references).
+- **Specification:** [§5.3](PROTOCOL.md#53-block-validation) ConnectBlock
 
 ---
 
@@ -398,6 +404,12 @@ Rules specific to coinbase transaction structure and validation.
 ### CB-010
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
+- **Rule:** The genesis block coinbase output is unspendable; any transaction input referencing the genesis coinbase outpoint MUST be rejected.
+- **Specification:** [§8.1](PROTOCOL.md#81-economic-security) **Theorem 8.1** (Coins and issued supply)
+
+### CB-010
+- **Tier:** T1 (Mainnet Consensus)
+- **Confidence:** high
 - **Rule:** Coinbase witness merkle leaf MUST be fixed to 0³².
 - **Specification:** [§11.1.4](PROTOCOL.md#1114-witness-merkle-root) ComputeWitnessMerkleRoot
 - **Implementation:** `segwit::compute_witness_merkle_root` — Z3-verified (spec_locked)
@@ -446,7 +458,7 @@ Script execution, flags, and signature-operation counting.
 ### SC-006
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** P2SH scriptPubKey MUST be exactly 23 bytes: OP_HASH160 PUSH20 … OP_EQUAL.
+- **Rule:** An output script matches the P2SH pattern if and only if it is exactly 23 bytes: `OP_HASH160 PUSH20 <20-byte hash> OP_EQUAL`. Outputs with other shapes are valid to create and are not evaluated under P2SH rules.
 - **Specification:** [§5.2.1](PROTOCOL.md#521-p2sh-push-only-validation) IsP2SH
 - **Implementation:** `sigop::is_pay_to_script_hash` — Z3-verified (spec_locked)
 
@@ -1102,7 +1114,7 @@ Segregated witness rules (Orange Paper [§11.1](PROTOCOL.md#111-segregated-witne
 ### SEG-003
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** SegWit v0 witness programs MUST be 20 or 32 bytes; invalid lengths MUST be rejected.
+- **Rule:** When spending a SegWit v0 witness program (under active SegWit rules), the witness program length MUST be 20 bytes (P2WPKH) or 32 bytes (P2WSH); spending a v0 witness program of any other length MUST be rejected. Creating an output with another v0 program length is valid.
 - **Specification:** [§11.1.3](PROTOCOL.md#1113-witness-program-extraction) **F_WitnessProgramLength20Valid**, **F_WitnessProgramLength32Valid**, **F_WitnessProgramLengthInvalid**
 - **Implementation:** `witness::validate_witness_program_length` — Z3-verified (F_* formulas)
 
@@ -1137,7 +1149,7 @@ Segregated witness rules (Orange Paper [§11.1](PROTOCOL.md#111-segregated-witne
 ### SEG-008
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** A witness version byte MUST be OP_0 or OP_1 through OP_16. OP_1NEGATE and OP_RESERVED are not witness versions.
+- **Rule:** An output script matches a witness program pattern if and only if its first byte is `OP_0` (0x00) or `OP_1`–`OP_16` (0x51–0x60) followed by a single direct push of 2 to 40 bytes. `OP_1NEGATE` and `OP_RESERVED` do not denote witness versions; scripts beginning with them are valid to create as ordinary scripts.
 - **Specification:** [§11.1.3](PROTOCOL.md#1113-witness-program-extraction) **F_WitnessVersionRejected**, **F_WitnessVersionAccepted**
 - **Implementation:** `witness::is_upgradable_witness_program` — Z3-verified (F_WitnessVersionRejected, F_WitnessVersionAccepted)
 
@@ -1164,7 +1176,7 @@ Taproot spending rules (Orange Paper [§11.2](PROTOCOL.md#112-taproot)).
 ### TAP-001
 - **Tier:** T1 (Mainnet Consensus)
 - **Confidence:** high
-- **Rule:** P2TR scriptPubKey MUST be 34 bytes: OP_1 (0x51) PUSH32 (0x20) + 32-byte x-only key.
+- **Rule:** An output script matches the P2TR pattern if and only if it is 34 bytes: `OP_1` (0x51) `PUSH32` (0x20) followed by a 32-byte x-only public key. Outputs with other shapes are valid to create and are not evaluated under P2TR rules.
 - **Specification:** [§11.2.1](PROTOCOL.md#1121-taproot-script-validation) ValidateTaprootScript, **F_TaprootOutputScriptLengthInvalid**
 - **Implementation:** `taproot::validate_taproot_script`, `taproot::is_taproot_output` — Z3-verified (F_* formulas)
 

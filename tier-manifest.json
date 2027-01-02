@@ -970,8 +970,7 @@
     "CB-010": {
       "tier": "T1",
       "confidence": "high",
-      "evidence": "merkle root rules BlockWitnessMerkleRoot fixes leaves[0] = uint256() (0^32).",
-      "would_change_if": "Would change only via a mainnet consensus fork."
+      "evidence": "The genesis block coinbase output is unspendable in Bitcoin consensus; any spend of it is invalid."
     },
     "SC-001": {
       "tier": "T1",
@@ -1717,6 +1716,11 @@
       "confidence": "high",
       "evidence": "RBF replacement rules are strictly local mempool relay policy.",
       "would_change_if": "Never affects block validity."
+    },
+    "BLK-015": {
+      "tier": "T1",
+      "confidence": "high",
+      "evidence": "Forward intra-block transaction references are invalid in Bitcoin consensus; transactions are validated strictly in block order."
     }
   },
   "verification_basis": {
